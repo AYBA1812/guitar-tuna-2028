@@ -109,7 +109,7 @@ export function chroma(samples, sampleRate) {
 }
 
 // Set between measured groups: notes that sound score above 0.59, muted ones mostly below 0.34.
-const MISSING = 0.42, EXTRA = 0.55;
+const MISSING = 0.46, EXTRA = 0.55;
 const LEAK = 0.35; // notes that are not played still show up to about this much
 
 // How well a chroma fits a chord: presence of its notes, minus what does not belong.
