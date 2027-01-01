@@ -35,8 +35,9 @@ class Engine extends EventTarget {
     this.setState('starting');
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new DOMException('', 'NotSupportedError');
-      // iOS needs the previous session fully closed before it can open a new one.
-      await within(this.closing, 1000);
+      // iOS needs the previous session fully closed before it can open a new one. Only wait
+      // if it is still closing: the first try should run inside the tap itself.
+      if (this.closing) await within(this.closing, 1000);
       if (stale()) return;
       const { stream, ctx } = await this.openDevice(stale);
       if (stale()) return;
@@ -75,18 +76,18 @@ class Engine extends EventTarget {
   // differently each time, before giving up.
   async openDevice(stale) {
     const attempts = [
-      { mode: 'auto' },
-      { mode: 'play-and-record', pause: 400 },
-      { mode: 'auto', outputFirst: true, pause: 900 },
+      { mode: 'play-and-record', outputFirst: true }, // no waiting before this, so it counts as part of the tap
+      { mode: 'auto', pause: 400 },
+      { mode: 'play-and-record', pause: 900 },
     ];
     this.startLog = [];
     let error;
     for (const { mode, outputFirst, pause } of attempts) {
       if (pause) await wait(pause);
       if (stale()) return {};
+      const label = `${mode}${outputFirst ? ', output first' : ''}`;
       try {
         if (navigator.audioSession) navigator.audioSession.type = mode;
-        // Normally the microphone comes first: opening it can change the hardware sample rate.
         if (outputFirst) await this.openOutput(stale);
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
@@ -94,23 +95,42 @@ class Engine extends EventTarget {
         if (stale()) { stream.getTracks().forEach((t) => t.stop()); return {}; }
         this.stream = stream;
         if (!outputFirst) await this.openOutput(stale);
+        else if (this.ctx.state !== 'running') await this.resumeOutput(stale); // the microphone can interrupt it
         if (stale()) return {};
-        this.startLog.push(`${mode}: ok`);
+        this.startLog.push(`${label}: ok`);
+        this.saveLog();
         return { stream, ctx: this.ctx };
       } catch (err) {
         if (stale()) return {};
         error = err;
-        this.startLog.push(`${mode}: ${err.name} ${err.message}`.trim());
+        this.startLog.push(`${label}: ${this.stream ? 'mic ok, ' : 'no mic yet, '}${err.name} ${err.message}`.trim());
         this.release();
         await within(this.closing, 1000);
         if (['NotAllowedError', 'NotFoundError', 'NotSupportedError'].includes(err.name)) break;
       }
     }
+    if (error.name === 'InvalidStateError' && !stale()) await this.probeOutput();
+    this.saveLog();
     throw error;
+  }
+  // For the report: can iOS start any sound at all, with no microphone involved?
+  async probeOutput() {
+    if (navigator.audioSession) navigator.audioSession.type = 'auto';
+    const ctx = new AudioContext();
+    const result = await within(ctx.resume().then(() => 'ok', (e) => e.name), 1500);
+    this.startLog.push(`sound only: ${result ?? 'no answer'}`);
+    await within(ctx.close().catch(() => {}), 500);
+  }
+  saveLog() {
+    try { localStorage.setItem('guitar-coach-start', `${new Date().toISOString()} ${this.startLog.join(' | ')}`); } catch { /* only used for the report */ }
   }
   async openOutput(stale) {
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     this.ctx = ctx;
+    await this.resumeOutput(stale);
+  }
+  async resumeOutput(stale) {
+    const ctx = this.ctx;
     await within(ctx.resume(), 1500);
     if (!stale() && ctx.state !== 'running') throw new DOMException('', 'NeedsTap');
   }
@@ -119,7 +139,8 @@ class Engine extends EventTarget {
     this.stream?.getTracks().forEach((t) => t.stop());
     if (this.ctx) {
       this.ctx.onstatechange = null;
-      this.closing = this.ctx.close().catch(() => {});
+      const closing = this.ctx.close().catch(() => {}).then(() => { if (this.closing === closing) this.closing = null; });
+      this.closing = closing;
     }
     this.stream = this.ctx = null;
   }
@@ -226,7 +247,7 @@ function explain(err) {
     case 'NotFoundError': return 'No microphone was found.';
     case 'NotReadableError': return 'Another app or a call is using the microphone. Close it and try again.';
     case 'NotSupportedError': return 'This browser cannot use the microphone here. Open the app at its https address, on iOS 16.4 or later.';
-    case 'InvalidStateError': return 'iOS would not start its audio. End any call and pause other apps playing sound, then try again. If it still fails, swipe Guitar Coach closed and reopen it.';
+    case 'InvalidStateError': return 'iOS would not start its audio. Close the app fully and reopen it. If it still fails, restart your iPhone.';
     case 'NeedsTap': return 'iOS needs one more tap to turn the sound on.';
     default: return `The microphone could not start (${err.name}: ${err.message}).`;
   }

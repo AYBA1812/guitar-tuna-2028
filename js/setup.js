@@ -196,7 +196,7 @@ export function mount(root) {
       `Offline ready: ${!!navigator.serviceWorker?.controller}`,
       `Settings: ${JSON.stringify(settings)}`,
       `Microphone: ${JSON.stringify(engine.info() ?? 'off')}`,
-      `Last start: ${engine.startLog.join(' | ') || 'none'}`,
+      `Last start: ${localStorage.getItem('guitar-coach-start') ?? 'none'}`,
       `Loudest since opening Setup: ${Math.round(loudest)} dB`,
     ];
     if (last) lines.push(`Detection test (${last.data.tuning}): ` + last.data.steps.map((s) =>
