@@ -28,7 +28,8 @@ export const CHORDS = {
   F: shape('F major', 'Barre', '133211', '134211', { fret: 1, from: 6, to: 1 }),
   Bm: shape('B minor', 'Barre', 'x24432', '013421', { fret: 2, from: 5, to: 1 }),
 };
-export const chordNotes = (id, strings) => CHORDS[id].frets
+// id: a name from CHORDS, or a shape of the same form (imported tabs have their own).
+export const chordNotes = (id, strings) => (typeof id === 'string' ? CHORDS[id] : id).frets
   .map((f, i) => (f === null ? null : { string: 6 - i, fret: f, midi: strings[i] + f }))
   .filter(Boolean);
 

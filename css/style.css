@@ -198,7 +198,7 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 .box-wrap .chord-box { height: min(25vh, 300px); }
 .box-wrap .chord-tab { height: min(17vh, 170px); }
 .chord-card .row { width: min(100%, 320px); }
-.chords .hear-chord { min-height: 44px; height: 44px; padding: 2px 10px; font-size: 1rem; white-space: nowrap; }
+:is(.chords, .learn) .hear-chord { min-height: 44px; height: 44px; padding: 2px 10px; font-size: 1rem; white-space: nowrap; }
 .chord-tab .tab-mute { fill: var(--alert); font-size: 17px; }
 .pair { display: flex; gap: 8px; }
 .pair .chord-card { flex: 1; padding: 4px 0 8px; border: 3px solid transparent; border-radius: var(--radius); }
@@ -245,7 +245,7 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 @media (orientation: portrait) and (max-height: 600px) { .pair .chord-tab { display: none; } }
 
 /* Lessons */
-.learn { display: grid; gap: var(--gap); max-width: 860px; margin: 0 auto; }
+.learn { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); max-width: 860px; margin: 0 auto; }
 .learn h2 { margin-top: 4px; }
 .learn h3 { font-size: 1.15rem; }
 .lesson-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
@@ -305,6 +305,77 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 @media (orientation: portrait) and (max-height: 720px) { .play { gap: 6px; } .play:not(.running) .strip { height: 27vh; } .play:not(.running) .shape { height: 14vh; } .play .verdict { font-size: 1.3rem; } .play-set button, .play-set select { min-height: 44px; height: 44px; } }
 @media (orientation: portrait) and (max-height: 600px) { .play:not(.running) .shape { display: none; } .play.running .strip { height: 36vh; } .play.running .shape { height: 19vh; } }
 @media (max-width: 350px) { .play-set .labelled > span { display: none; } .play-set .labelled > button { min-width: 52px; } .play-set .labelled > select { padding: 0 4px; } }
+
+/* Today, songs, games, progress */
+#session { border-color: var(--accent); color: var(--accent); min-height: 44px; padding: 4px 10px; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#session[data-over="true"] { background: var(--ok); border-color: var(--ok); color: #0c2415; }
+:is([data-page="tuner"], [data-page="metronome"], [data-page="learn"]) #session { margin: 8px var(--gap) 0; }
+.views { max-width: 860px; margin: 0 auto var(--gap); }
+.views button { min-height: 48px; padding: 4px 2px; font-size: min(1rem, 4.4vw); }
+.learn .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.streak { color: var(--ok); }
+.learn .plan { list-style: none; padding: 0; gap: 8px; }
+.plan li { display: flex; gap: 8px; }
+.plan .check { width: 56px; flex: none; padding: 0; background: none; border-color: var(--line); font-size: 1.5rem; }
+.plan .done .check { background: var(--ok); border-color: var(--ok); color: #0c2415; }
+.plan .step { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; background: var(--panel); padding: 8px 14px; line-height: 1.25; }
+.plan .step span { flex: 1; min-width: 0; }
+.plan b { display: block; }
+.plan small { font-size: .95rem; font-weight: 500; color: var(--soft); }
+.plan em { font-style: normal; color: var(--soft); white-space: nowrap; }
+.plan .next .step { border-color: var(--accent); }
+.plan .done .step { opacity: .6; }
+.own { display: flex; gap: 8px; }
+.own .lesson-link { flex: 1; min-width: 0; }
+.own b { overflow-wrap: anywhere; }
+.edit { display: flex; align-items: center; padding: 0 16px; border-radius: var(--radius); background: var(--raised); color: var(--text); text-decoration: none; font-weight: 650; }
+.editor input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 52px; padding: 0 12px; min-width: 0; }
+.editor .row input[type="number"] { flex: 0 0 90px; }
+.editor textarea { font-size: 16px; overflow-x: auto; white-space: pre; }
+.editor .tab-still { height: 190px; }
+.game .verdict { margin-top: 6px; }
+.game-neck { display: grid; gap: 4px; }
+.game-neck svg { max-height: 30vh; }
+.game-status { text-align: center; font-size: 1.15rem; min-height: 1.5em; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.answers button { min-height: 72px; font-size: 1.2rem; }
+.answers .right { border-color: var(--ok); color: var(--ok); }
+.answers .wrong { border-color: var(--alert); color: var(--alert); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { background: var(--panel); border-radius: var(--radius); padding: 12px 6px; text-align: center; }
+.tile b { display: block; font-size: 2rem; line-height: 1.1; }
+.tile span { color: var(--soft); font-size: .95rem; }
+.learn .results { padding: 0; }
+.chart-days { display: block; width: 100%; max-height: 260px; }
+.chart-days line { stroke: var(--raised); stroke-width: 1; }
+.chart-days text { fill: var(--soft); font-size: 12px; text-anchor: middle; }
+.chart-days .end { text-anchor: end; }
+.chart-days path, .chart-days circle { fill: var(--accent); }
+.chart-days .hit { fill: transparent; }
+.chart-days .bar-day { cursor: pointer; outline: none; }
+.chart-days .on .hit { fill: var(--raised); }
+.chart-days .on text { fill: var(--text); }
+.chart-read { text-align: center; font-weight: 650; }
+
+/* Backing band */
+.beat { min-height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.beat-body { flex: 1; display: flex; flex-direction: column; }
+.beat-body > * { flex: 1; min-height: 0; }
+.beat > .choice button { min-height: 46px; }
+.band { display: flex; flex-direction: column; gap: 10px; }
+.form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.form span { background: var(--panel); border-radius: 10px; text-align: center; font-weight: 750; font-size: 1.4rem; padding: 8px 2px; }
+.form[data-bars="4"] span { font-size: 1.8rem; padding: 18px 2px; }
+.form .now { background: var(--accent); color: #221600; }
+.scale svg { max-height: 26vh; }
+.band .hint { text-align: center; min-height: 1.4em; }
+.band .row { align-items: center; }
+.band .row button, .band select { min-height: 50px; padding: 4px 6px; }
+.band .row output { text-align: center; font-weight: 700; white-space: nowrap; }
+.band select { font: inherit; font-weight: 650; color: var(--text); background: var(--raised); border: 0; border-radius: var(--radius); }
+.band .row:last-child { margin-top: auto; }
+@media (orientation: portrait) and (max-height: 720px) { .bpm { font-size: min(26vw, 15vh); } .metro-main { gap: 8px; } .form span { padding: 4px 2px; } .form[data-bars="4"] span { padding: 12px 2px; } .scale svg { max-height: 24vh; } .band, .beat { gap: 7px; } .band .row button, .band select { min-height: 46px; } }
+@media (orientation: portrait) and (max-height: 600px) { .scale svg { max-height: 18vh; } .band .hint { font-size: .85rem; min-height: 0; } .band .row { gap: 5px; } .band .row button, .band .choice button { min-height: 42px; padding: 2px; font-size: .9rem; } .answers button { min-height: 52px; } .game-neck svg { max-height: 25vh; } .beats i { width: 34px; } }
 
 .setup { display: grid; gap: var(--gap); max-width: 760px; margin: 0 auto; }
 .card { background: var(--panel); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
@@ -367,6 +438,19 @@ textarea { width: 100%; font: 15px/1.4 ui-monospace, monospace; color: var(--tex
   .play-result .count { font-size: 12vh; } .play-result { font-size: 1rem; }
   .play.scored .play-set { display: none; }
   .learn .figure > :is(svg, div:not(.chord-row)) { display: block; max-width: 440px; margin: 0 auto; }
+  .beat, .band { gap: 6px; }
+  .beat > .choice button { min-height: 38px; padding: 2px; }
+  .band { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; align-content: start; }
+  .band > .choice { grid-area: 1 / 1; } .band .choice button { min-height: 40px; }
+  .form { grid-area: 2 / 1 / 5 / 2; align-content: start; gap: 4px; }
+  .form span { font-size: 1.1rem; padding: 3px 2px; }
+  .scale { grid-area: 1 / 2 / 3 / 3; } .scale svg { max-height: 36vh; }
+  .band .hint { grid-column: 2; font-size: .9rem; }
+  .band .row button, .band select { min-height: 40px; }
+  .band .row { grid-column: 2; }
+  .game { display: flex; }
+  .game .verdict { margin: 0; } .game-neck svg { max-height: 30vh; } .game { gap: 4px; } .game-status { min-height: 1.3em; font-size: 1rem; line-height: 1.3; }
+  .answers { grid-template-columns: repeat(4, 1fr); } .answers button { min-height: 56px; font-size: 1rem; padding: 4px; }
   .notes { grid-template-columns: 1fr 2fr; align-items: start; }
   .notes .cents { font-size: 1.15rem; }
   .test { grid-column: 1 / 3; }

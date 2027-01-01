@@ -8,6 +8,8 @@ An offline web app that teaches electric guitar and listens through the micropho
 
 **Phase 3:** 13 lessons with diagrams and exercises, and play-along with scoring, speed, loop and wait-for-me.
 
+**Phase 4:** backing band (blues, rock, metal, funk), ear and fretboard games, original songs, import of text tabs, a daily 30-minute plan that follows your weak spots, and progress.
+
 Exercises are written in a small text notation, explained at the top of `js/lessons.js`.
 
 ## Publish

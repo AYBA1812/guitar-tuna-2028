@@ -1,4 +1,4 @@
-import { engine } from './audio.js';
+import { Transport } from './transport.js';
 import { settings, setSetting } from './store.js';
 import { ClickPlan, TapTempo } from './metronome-core.js';
 import { el, choice } from './dom.js';
@@ -8,8 +8,6 @@ const SOUND = { bar: [1760, 0.9], beat: [1175, 0.6], sub: [880, 0.25] };
 const clamp = (v) => Math.max(30, Math.min(240, Math.round(v)));
 
 export function mount(root) {
-  if (engine.state !== 'off') engine.stop(); // the microphone is not needed here
-  let ctx = null, timer = 0, raf = 0, lock = null, run = 0;
   let plan = null, queue = [], sources = [];
   const taps = new TapTempo();
 
@@ -17,7 +15,7 @@ export function mount(root) {
   const slider = el('input', { type: 'range', min: 30, max: 240, step: 1, 'aria-label': 'Tempo', oninput: () => setBpm(Number(slider.value), false), onchange: () => setBpm(Number(slider.value)) });
   const dots = el('div', { class: 'beats', 'aria-hidden': 'true' });
   const message = el('p', { class: 'feedback', role: 'status' });
-  const go = el('button', { type: 'button', class: 'go', onclick: () => (ctx ? stop() : start()) }, 'Start');
+  const go = el('button', { type: 'button', class: 'go', onclick: () => (transport.on ? transport.stop() : start()) }, 'Start');
   const step = (d) => el('button', { type: 'button', 'aria-label': `${Math.abs(d)} BPM ${d < 0 ? 'slower' : 'faster'}`, onclick: () => setBpm(settings.bpm + d) }, `${d < 0 ? '−' : '+'}${Math.abs(d)}`);
   const meter = choice('Beats per bar', [[2, '2/4'], [3, '3/4'], [4, '4/4'], [6, '6/8']], settings.beats, (v) => { setSetting('beats', v); drawDots(); again(); });
   const division = choice('Clicks per beat', [[1, '♩ 1'], [2, '♫ 2'], [3, '3'], [4, '4']], settings.division, (v) => { setSetting('division', v); again(); });
@@ -48,50 +46,27 @@ export function mount(root) {
     sources = [];
     queue = [];
     Object.assign(plan, { beats: settings.beats, division: settings.division });
-    plan.start(ctx.currentTime + 0.06);
+    plan.start(transport.ctx.currentTime + 0.06);
   }
 
-  async function start() {
-    const mine = ++run;
+  const transport = new Transport({
+    begin(ctx) { plan = new ClickPlan(settings); plan.start(ctx.currentTime + 0.1); },
+    schedule, show,
+    ended(text) {
+      plan = null;
+      queue = [];
+      sources = [];
+      drawDots();
+      go.textContent = 'Start';
+      message.textContent = text;
+    },
+  });
+  function start() {
     message.textContent = '';
     go.textContent = 'Stop';
-    for (const pause of [0, 500]) {
-      if (pause) await new Promise((r) => setTimeout(r, pause));
-      if (mine !== run) return;
-      try {
-        ctx = engine.openSpeaker(); // opened inside the tap
-        await ctx.ready;
-        if (mine !== run) return;
-        ctx.onstatechange = () => { if (mine === run && ctx?.state !== 'running') stop('iOS paused the sound. Tap Start again.'); };
-        plan = new ClickPlan(settings);
-        plan.start(ctx.currentTime + 0.1);
-        timer = setInterval(schedule, 25);
-        schedule();
-        raf = requestAnimationFrame(show);
-        navigator.wakeLock?.request('screen').then((l) => { if (mine === run) lock = l; else l.release(); }).catch(() => {});
-        return;
-      } catch {
-        if (mine !== run) return;
-        engine.closeSpeaker(ctx);
-        ctx = null;
-      }
-    }
-    stop('iOS would not start the sound. Close the app fully and reopen it. If it still fails, restart your iPhone.');
+    transport.start();
   }
-  function stop(text = '') {
-    run++;
-    clearInterval(timer);
-    cancelAnimationFrame(raf);
-    if (ctx) { ctx.onstatechange = null; engine.closeSpeaker(ctx); }
-    lock?.release().catch(() => {});
-    ctx = plan = lock = null;
-    queue = [];
-    sources = [];
-    drawDots();
-    go.textContent = 'Start';
-    message.textContent = text;
-  }
-  function schedule() {
+  function schedule(ctx) {
     const now = ctx.currentTime;
     if (plan.next < now) plan.start(now + 0.06); // the phone was busy: begin a clean bar
     sources = sources.filter((s) => s.until > now);
@@ -109,20 +84,14 @@ export function mount(root) {
       if (!c.sub) queue.push(c);
     }
   }
-  function show() {
+  function show(ctx) {
     const heard = ctx.currentTime - (ctx.outputLatency || 0);
     let beat = null;
     while (queue.length && queue[0].t <= heard) beat = queue.shift().beat;
     if (beat !== null) drawDots(beat);
-    raf = requestAnimationFrame(show);
   }
-  const onHide = () => { if (document.hidden && go.textContent === 'Stop') stop(); };
 
-  document.addEventListener('visibilitychange', onHide);
   setBpm(settings.bpm, false);
   drawDots();
-  return () => {
-    document.removeEventListener('visibilitychange', onHide);
-    stop();
-  };
+  return () => transport.destroy();
 }

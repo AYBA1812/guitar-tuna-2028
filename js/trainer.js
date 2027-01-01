@@ -12,7 +12,8 @@ import { el, choice } from './dom.js';
 const SECONDS = 60;
 let mode = 'check'; // remembered while the app is open
 
-export function mount(root) {
+export function mount(root, path = []) {
+  if (path[0] === 'change') mode = 'change';
   // Chord shapes only make sense with standard string spacing, so Drop D uses the standard names.
   const tuning = TUNINGS[settings.tuning === 'halfDown' ? 'halfDown' : 'standard'];
   const { strings, flats } = tuning;

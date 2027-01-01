@@ -16,9 +16,10 @@ import { el, choice } from './dom.js';
 const AHEAD = 0.2; // seconds of clicks handed to the audio clock in advance
 const GUESS = 0.05; // delay assumed until it is measured in Setup
 
-export function mount(root, lesson, exercise, { strings, flats }) {
+// back: { href, title }. exercise: notation in `tab`, or ready-made `music`.
+export function mount(root, back, exercise, { strings, flats }) {
   const names = strings.map((m) => noteName(m, flats));
-  const music = parseTab(exercise, strings);
+  const music = exercise.music ?? parseTab(exercise, strings);
   if (exercise.picks) music.events.forEach((e) => { e.pick = (e.beat / exercise.unit) % 2 ? 'V' : '⊓'; });
   const speaker = new Speaker();
   let bars = [1, music.bars], loop = false, run = null, raf = 0, demo = null, gone = false, shown = null, still = null, stillAt = 0;
@@ -46,18 +47,19 @@ export function mount(root, lesson, exercise, { strings, flats }) {
     el('div', { class: 'labelled' }, el('span', {}, 'Speed'), speed(-10), speedText, speed(10)),
     el('div', { class: 'labelled' }, ...menus, loopButton));
   const page = el('div', { class: 'play' },
-    el('div', { class: 'play-top' }, el('a', { class: 'back', href: `#learn/${lesson.id}`, 'aria-label': `Back to ${lesson.title}` }, '‹ Back'), el('h2', {}, exercise.title), tempo),
+    el('div', { class: 'play-top' }, el('a', { class: 'back', href: back.href, 'aria-label': `Back to ${back.title}` }, '‹ Back'), el('h2', {}, exercise.title), tempo),
     strip, shape, status, result, controls, el('div', { class: 'row play-go' }, listen, skip, go));
   root.append(page);
 
   const frets = music.events.filter((e) => !e.chord).map((e) => e.notes[0].fret);
   const lowest = Math.min(...frets), from = lowest <= 3 ? 0 : lowest - 1;
   const neck = frets.length ? fretboard(from, Math.max(from + 4, Math.max(...frets) + 1), names, settings.hand) : null;
-  const boxes = Object.fromEntries([...new Set(music.events.map((e) => e.chord).filter(Boolean))].map((id) => [id, chordBox(CHORDS[id], id, settings.hand)]));
+  const shapeOf = (e) => e.shape ?? CHORDS[e.chord], boxes = new Map();
+  for (const e of music.events) if (e.chord && !boxes.has(shapeOf(e))) boxes.set(shapeOf(e), chordBox(shapeOf(e), e.chord, settings.hand));
   function showShape(e) {
     if (!e || e === shown) return;
     shown = e;
-    const node = e.chord ? boxes[e.chord] : neck.node;
+    const node = e.chord ? boxes.get(shapeOf(e)) : neck.node;
     if (!e.chord) neck.show([e.notes[0]], String(e.notes[0].fret));
     if (shape.firstChild !== node) shape.replaceChildren(node);
   }
@@ -163,7 +165,7 @@ export function mount(root, lesson, exercise, { strings, flats }) {
     if (run.wait) {
       const e = run.items[run.waiter.i];
       if (!e?.chord) return;
-      const r = checkChord(ch, e.chord, strings, flats), { missing } = r;
+      const r = checkChord(ch, shapeOf(e), strings, flats), { missing } = r;
       if (run.waiter.strum(strumVerdict(r))) moved();
       else status.textContent = missing.length ? `Not quite ${e.chord}. Missing ${missing.map((m) => m.name).join(', ')}?` : `Not quite ${e.chord}, try again`;
       return;
@@ -289,7 +291,7 @@ export function mount(root, lesson, exercise, { strings, flats }) {
   function describe(e) {
     if (e.chord) return `Strum ${e.chord}`;
     const { string, fret } = e.notes[0], where = `string ${string}, ${fret ? `fret ${fret}` : 'open'}`;
-    return { h: `Hammer on: ${where}`, p: `Pull off: ${where}`, s: `Slide to ${where}`, b: `Bend ${where}, ${['', 'a half step', 'a whole step'][e.rise]}`, v: `Vibrato: ${where}`, '': `${e.mute ? 'Muted' : 'Pick'}: ${where}` }[e.tech];
+    return { h: `Hammer on: ${where}`, p: `Pull off: ${where}`, s: `Slide to ${where}`, b: `Bend ${where}, ${['', 'a half step', 'a whole step', 'one and a half steps', 'two steps'][e.rise]}`, v: `Vibrato: ${where}`, '': `${e.mute ? 'Muted' : 'Pick'}: ${where}` }[e.tech];
   }
 
   // ----- Drawing

@@ -1,9 +1,12 @@
 // Settings and practice log in IndexedDB, plus backup export and import.
 import { TUNINGS } from './theory.js';
 import { CHORDS } from './chords.js';
+import { STYLES } from './backing-core.js';
 
-const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left', bpm: 80, beats: 4, division: 1, chord: 'Em', changeFrom: 'Em', changeTo: 'Am', speed: 80, playMode: 'play' };
+const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left', bpm: 80, beats: 4, division: 1, chord: 'Em', changeFrom: 'Em', changeTo: 'Am', speed: 80, playMode: 'play', backing: 'blues', gameLevel: 'easy', songs: [] };
 const isChord = (v) => typeof v === 'string' && Object.hasOwn(CHORDS, v);
+const isSong = (s) => s && /^my-\d+$/.test(s.id) && typeof s.title === 'string' && s.title.length <= 60 && Number.isInteger(s.bpm) && s.bpm >= 30 && s.bpm <= 240
+  && ['spacing', 'even'].includes(s.timing) && typeof s.text === 'string' && s.text.length <= 20000;
 const VALID = {
   tuning: (v) => typeof v === 'string' && Object.hasOwn(TUNINGS, v),
   thresholdDb: (v) => Number.isFinite(v) && v >= -80 && v <= -15,
@@ -15,6 +18,9 @@ const VALID = {
   division: (v) => [1, 2, 3, 4].includes(v),
   chord: isChord, changeFrom: isChord, changeTo: isChord,
   speed: (v) => Number.isInteger(v) && v >= 40 && v <= 120,
+  backing: (v) => typeof v === 'string' && Object.hasOwn(STYLES, v),
+  gameLevel: (v) => v === 'easy' || v === 'hard',
+  songs: (v) => Array.isArray(v) && v.length <= 50 && v.every(isSong), // the user's own tabs, as text
   playMode: (v) => v === 'play' || v === 'wait',
 };
 

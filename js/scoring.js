@@ -90,7 +90,7 @@ export class Scorer {
     const at = t - this.latency - (this.calibrated ? 0 : 0.08);
     let best = null;
     for (const e of this.events) if (!best || Math.abs(e.t - at) < Math.abs(best.t - at)) best = e;
-    return best?.chord ?? null;
+    return best?.shape ?? best?.chord ?? null;
   }
   claim(list, t, reach) {
     let best = null;

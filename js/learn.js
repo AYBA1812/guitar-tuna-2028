@@ -1,12 +1,19 @@
 // Lesson list and lesson pages.
 import { settings, getLog } from './store.js';
-import { TUNINGS, noteName } from './theory.js';
-import { CHORDS } from './chords.js';
+import { TUNINGS, noteName, midiToFreq } from './theory.js';
+import { CHORDS, chordNotes } from './chords.js';
 import { LESSONS, EXERCISES, parseTab } from './lessons.js';
+import { SONGS } from './songs.js';
+import { importTab } from './tab-import.js';
+import { Speaker } from './speaker.js';
+import { playedChord } from './pluck.js';
+import { showToday, showSongs, showEditor, showGames, showProgress } from './hub.js';
+import * as games from './games.js';
+import { GAMES } from './game-core.js';
 import { chordBox, chordTab } from './diagrams.js';
 import { fretboard } from './fretboard.js';
 import { preview } from './tabview.js';
-import { el, svg } from './dom.js';
+import { el, svg, choice } from './dom.js';
 import * as play from './play.js';
 
 // Exercises are written for standard string spacing. Drop D uses standard, with a note on screen.
@@ -14,9 +21,9 @@ export const lessonTuning = () => TUNINGS[settings.tuning === 'halfDown' ? 'half
 
 // Best full performance for each exercise: highest score, then highest speed.
 export async function bestScores() {
-  const best = {};
+  const best = Object.create(null);
   for (const { type, data } of await getLog().catch(() => [])) {
-    if (type !== 'play' || !data?.full || !Object.hasOwn(EXERCISES, data.id) || !Number.isFinite(data.score) || !Number.isFinite(data.speed)) continue;
+    if (type !== 'play' || !data?.full || typeof data.id !== 'string' || !Number.isFinite(data.score) || !Number.isFinite(data.speed)) continue;
     const b = best[data.id];
     if (!b || data.score > b.score || (data.score === b.score && data.speed > b.speed)) best[data.id] = { score: data.score, speed: data.speed };
     if (data.score >= 85 && data.speed >= 100) best[data.id].done = true;
@@ -25,14 +32,43 @@ export async function bestScores() {
   return best;
 }
 
-export function mount(root, path) {
-  const lesson = LESSONS.find((l) => l.id === path[0]);
-  const exercise = lesson?.exercises.find((e) => e.id === path[1]);
-  if (exercise) return play.mount(root, lesson, exercise, lessonTuning());
+const VIEWS = [['today', 'Today'], ['lessons', 'Lessons'], ['songs', 'Songs'], ['games', 'Games']];
+
+// Addresses: #learn (today), /lessons, /songs, /songs/add, /songs/edit/ID, /songs/ID, /games, /games/ID,
+// /progress, /LESSON and /LESSON/EXERCISE.
+export function mount(root, [first = 'today', second, third]) {
+  const tuning = lessonTuning();
+  const lesson = LESSONS.find((l) => l.id === first), exercise = lesson?.exercises.find((e) => e.id === second);
+  if (exercise) return play.mount(root, { href: `#learn/${lesson.id}`, title: lesson.title }, exercise, tuning);
+  if (first === 'games' && Object.hasOwn(GAMES, second ?? '')) return games.mount(root, second, tuning);
   let gone = false;
-  const fill = lesson ? showLesson(root, lesson) : showList(root);
-  bestScores().then((best) => { if (!gone) fill(best); });
-  return () => { gone = true; };
+  const isGone = () => gone;
+  const leave = () => { gone = true; speaker.hush(); };
+  if (first === 'songs' && second) {
+    if (second === 'add' || second === 'edit') { showEditor(root, third, tuning); return leave; }
+    const own = settings.songs.find((s) => s.id === second), song = SONGS.find((s) => s.id === second);
+    if (own) {
+      try { return play.mount(root, { href: '#learn/songs', title: 'Songs' }, { ...own, unit: 1, music: importTab(own.text, tuning.strings, own.timing) }, tuning); } catch { location.replace(`#learn/songs/edit/${own.id}`); return leave; }
+    }
+    if (song) return play.mount(root, { href: '#learn/songs', title: 'Songs' }, song, tuning);
+  }
+  if (first === 'progress') { showProgress(root, isGone); return leave; }
+  if (lesson) { const fill = showLesson(root, lesson); bestScores().then((best) => { if (!gone) fill(best); }); return leave; }
+  const view = VIEWS.some(([id]) => id === first) ? first : 'today';
+  root.append(choice('Learn', VIEWS, view, (id) => { location.hash = `#learn/${id}`; }).node);
+  root.firstChild.classList.add('views');
+  if (view === 'today') showToday(root, isGone);
+  else if (view === 'games') showGames(root, isGone);
+  else if (view === 'lessons') { const fill = showList(root); bestScores().then((best) => { if (!gone) fill(best); }); }
+  else bestScores().then((best) => { if (!gone) showSongs(root, best, tuning); });
+  return leave;
+}
+
+const speaker = new Speaker();
+function chordCard(id, names, hand) {
+  const { strings } = lessonTuning();
+  const hear = el('button', { type: 'button', class: 'hear-chord', 'aria-label': `Hear ${CHORDS[id].name}`, onclick: () => speaker.toggle(hear, (sr) => playedChord(chordNotes(id, strings).map((n) => midiToFreq(n.midi)), 0.03, 2.5, sr)) }, '▶ Hear it');
+  return el('div', { class: 'chord-card' }, chordBox(CHORDS[id], id, hand), chordTab(CHORDS[id], names, false), hear);
 }
 
 function showList(root) {
@@ -56,7 +92,7 @@ function showLesson(root, lesson) {
   const names = strings.map((m) => noteName(m, flats));
   const marks = {};
   root.append(el('div', { class: 'learn' },
-    el('a', { class: 'back', href: '#learn' }, '‹ All lessons'),
+    el('a', { class: 'back', href: '#learn/lessons' }, '‹ All lessons'),
     el('h2', {}, lesson.title),
     settings.tuning === 'dropD' ? el('p', { class: 'hint' }, 'Lessons need standard tuning. Tune string 6 back up to E.') : null,
     el('div', { class: 'figure' }, figure(lesson, names)),
@@ -74,7 +110,7 @@ function showLesson(root, lesson) {
 
 function figure({ diagram }, names) {
   const { hand } = settings;
-  if (diagram.chords) return el('div', { class: 'chord-row' }, diagram.chords.map((id) => el('div', { class: 'chord-card' }, chordBox(CHORDS[id], id, hand), chordTab(CHORDS[id], names, false))));
+  if (diagram.chords) return el('div', { class: 'chord-row' }, diagram.chords.map((id) => chordCard(id, names, hand)));
   if (diagram.palm) return palm(hand);
   const { from, to, dots, arrow, bend } = diagram.neck;
   const neck = fretboard(from, to, names, hand);

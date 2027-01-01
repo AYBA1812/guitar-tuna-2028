@@ -4,7 +4,7 @@ import * as tuner from './tuner.js';
 import * as notes from './notes.js';
 import * as chords from './trainer.js';
 import * as learn from './learn.js';
-import * as metronome from './metronome.js';
+import * as metronome from './beat.js';
 import * as setup from './setup.js';
 
 const pages = { tuner, notes, chords, learn, metronome, setup };
