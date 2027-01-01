@@ -1,112 +1,140 @@
 import { engine } from './audio.js';
 import { settings, setSetting } from './store.js';
-import { TUNINGS, midiToFreq, freqToMidi, noteName, fullName } from './theory.js';
-import { median } from './pitch.js';
-import { el, choice } from './dom.js';
+import { TUNINGS, midiToFreq, noteName } from './theory.js';
+import { TunerLogic, levelOf } from './tuner-logic.js';
+import { PitchGraph } from './pitch-graph.js';
+import { headstock } from './headstock.js';
+import { el, svg } from './dom.js';
 
-const IN_TUNE = 5; // cents
-const HOLD = 0.6; // seconds in tune before a string is ticked
+const REST_AFTER = 0.5; // seconds without a reading before the marker fades
+let wanted = false; // the player switched the microphone on and has not switched it off
 
 export function mount(root) {
-  let locked = null; // string index, or null for automatic
-  let recent = [], lastString = null, lastHeard = 0, tunedSince = null;
-  const ticked = new Set();
-  const tuning = () => TUNINGS[settings.tuning];
+  const logic = new TunerLogic();
+  const done = new Set();
+  let locked = null; // string index, or null for Auto
+  let heard = null; // string sounding now
+  let lastRead = -Infinity;
+  let tone = null; // reference tone now playing
+  const strings = () => TUNINGS[settings.tuning].strings;
+  const label = (i) => noteName(strings()[i], TUNINGS[settings.tuning].flats);
+  const nextString = () => { for (let i = 0; i < 6; i++) if (!done.has(i)) return i; return null; };
+  const selected = () => locked ?? heard ?? nextString() ?? 0;
 
-  const note = el('div', { class: 'big-note' }, '–');
-  const cents = el('div', { class: 'cents' });
-  const advice = el('div', { class: 'advice', role: 'status' }, 'Play one string');
-  const needle = el('div', { class: 'needle' });
-  const gauge = el('div', { class: 'gauge', 'aria-hidden': 'true' }, el('div', { class: 'zone' }),
-    [-50, -25, 0, 25, 50].map((c) => { const t = el('i'); t.style.left = `${c + 50}%`; return t; }), needle);
-  const strings = el('div', { class: 'strings', role: 'group', 'aria-label': 'Choose a string' });
-  const auto = el('button', { type: 'button', onclick: () => lock(null) }, 'Auto');
-  const tone = el('button', { type: 'button', onclick: playTone }, 'Hear it');
-  const panel = el('section', { class: 'readout', 'data-tune': 'idle' }, note, cents, gauge, advice);
+  const micIcon = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+    svg('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }), svg('path', { d: 'M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3' }));
+  const mic = el('button', { type: 'button', class: 'mic-small', onclick: toggleMic }, micIcon);
+  const menu = el('select', { 'aria-label': 'Tuning', onchange: () => { setSetting('tuning', menu.value); done.clear(); stopTone(); select(locked); } },
+    Object.entries(TUNINGS).map(([id, t]) => el('option', { value: id, selected: id === settings.tuning }, t.label)));
+  const auto = el('button', { type: 'button', role: 'switch', class: 'switch', onclick: () => select(locked === null ? selected() : null) }, 'Auto', el('i'));
+  const advice = el('p', { class: 'tune-text', role: 'status' });
+  const canvas = el('canvas', { role: 'img', 'aria-label': 'Live pitch graph. Left is flat, right is sharp.' });
+  const startText = el('p');
+  const startBox = el('div', { class: 'start-box' }, el('button', { type: 'button', onclick: toggleMic }, 'Tap to start listening'), startText);
+  const stock = headstock((i) => select(i));
+  const hear = el('button', { type: 'button', class: 'hear', onclick: playTone }, 'Hear it');
+  stock.node.append(hear);
+  root.append(el('div', { class: 'tuner' },
+    el('div', { class: 'tuner-bar' }, mic, menu, auto),
+    el('section', { class: 'graph' }, advice, el('div', { class: 'graph-box' }, canvas, startBox)),
+    stock.node));
+  const graph = new PitchGraph(canvas);
 
-  const picker = choice('Tuning', Object.entries(TUNINGS).map(([id, t]) => [id, t.label]), settings.tuning, (id) => {
-    setSetting('tuning', id);
-    ticked.clear();
-    lock(null);
-  });
-  root.append(el('div', { class: 'tuner' }, picker.node, panel,
-    el('div', { class: 'controls' }, strings, el('div', { class: 'row' }, auto, tone))));
-
-  function drawStrings() {
-    strings.replaceChildren(...tuning().strings.map((m, i) => el('button', {
-      type: 'button', 'aria-pressed': String(locked === i), class: ticked.has(i) ? 'tuned' : null,
-      'aria-label': `String ${6 - i}, ${fullName(m, tuning().flats)}${ticked.has(i) ? ', tuned' : ''}`,
-      onclick: () => lock(i),
-    }, el('b', {}, noteName(m, tuning().flats)), el('small', {}, ticked.has(i) ? '✓' : String(6 - i)))));
-    auto.setAttribute('aria-pressed', String(locked === null));
-    tone.disabled = locked === null;
+  function say(text, level = 'idle') {
+    advice.dataset.level = level;
+    if (advice.textContent !== text) advice.textContent = text;
   }
-  function lock(i) {
+  function drawStock() {
+    stock.draw({ labels: strings().map((_, i) => label(i)), selected: selected(), done, hand: settings.hand });
+    auto.setAttribute('aria-checked', String(locked === null));
+  }
+  function rest() {
+    heard = null;
+    const finished = locked === null && nextString() === null;
+    say(!engine.listening ? 'Microphone off' : tone ? `Playing ${label(selected())}` : finished ? '✓ All strings in tune' : `Play string ${6 - selected()}`);
+    graph.rest(engine.listening ? label(selected()) : '');
+    drawStock();
+  }
+  function select(i) {
+    stopTone();
     locked = i;
-    lastString = null;
-    recent = [];
-    tunedSince = null;
-    idle();
-    drawStrings();
+    logic.reset();
+    rest();
   }
-  function idle() {
-    panel.dataset.tune = 'idle';
-    note.textContent = locked === null ? '–' : noteName(tuning().strings[locked], tuning().flats);
-    cents.textContent = '';
-    needle.style.transform = '';
-    advice.textContent = locked === null ? 'Play one string' : `Play string ${6 - locked}`;
+
+  function stopTone() {
+    if (!tone) return;
+    tone.onended = null;
+    try { tone.stop(); } catch { /* already finished */ }
+    tone = null;
+    if (engine.ctx) engine.muteUntil = engine.ctx.currentTime + 0.4; // let the speaker fall silent
   }
-  function playTone() {
-    if (!engine.listening) { advice.textContent = 'Turn the microphone on first'; return; }
-    recent = [];
-    engine.playTone(midiToFreq(tuning().strings[locked]));
+  async function playTone() {
+    const i = selected();
+    if (!engine.listening) { wanted = true; await engine.start(); }
+    if (!engine.listening || !root.contains(canvas)) return;
+    stopTone();
+    logic.reset();
+    tone = engine.playTone(midiToFreq(strings()[i])); // the engine skips pitch detection meanwhile
+    tone.onended = () => { tone = null; rest(); };
+    rest();
+  }
+  function toggleMic() {
+    wanted = engine.state === 'off';
+    if (wanted) engine.start();
+    else engine.stop();
   }
 
   function onFrame({ detail: f }) {
-    if (!f.pitch || f.pitch.clarity < 0.75) {
-      if (f.t - lastHeard > 0.25) { recent = []; tunedSince = null; }
-      if (f.t - lastHeard > 3 && panel.dataset.tune !== 'idle') idle();
-      else if (f.t - lastHeard > 0.5) panel.classList.add('old');
+    if (tone) return;
+    const r = logic.push(f, strings(), locked);
+    if (!r) {
+      if (graph.sounding && f.t - lastRead > REST_AFTER) rest();
       return;
     }
-    if (f.onset) recent = []; // strings start slightly sharp, so begin again on each pick
-    lastHeard = f.t;
-    recent.push(f.pitch.freq);
-    if (recent.length > 7) recent.shift();
-    if (recent.length < 3) return;
-    panel.classList.remove('old');
-
-    const exact = freqToMidi(median(recent));
-    const open = tuning().strings;
-    const i = locked ?? open.reduce((b, m, k) => (Math.abs(exact - m) < Math.abs(exact - open[b]) ? k : b), 0);
-    let off = (exact - open[i]) * 100;
-    // With a chosen string, the 12th-fret harmonic counts as that string.
-    if (locked !== null && Math.abs(off - 1200) < 200) off -= 1200;
-    if (i !== lastString) { lastString = i; tunedSince = null; }
-
-    const ok = Math.abs(off) <= IN_TUNE;
-    const rounded = Math.round(off);
-    panel.dataset.tune = ok ? 'ok' : off < 0 ? 'flat' : 'sharp';
-    note.textContent = noteName(open[i], tuning().flats);
-    const far = Math.abs(off) > 100;
-    cents.textContent = far
-      ? `${(Math.abs(off) / 100).toFixed(1)} semitones ${off < 0 ? 'low' : 'high'}`
-      : `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)} cents`;
-    needle.style.transform = `translateX(${Math.max(-50, Math.min(50, off))}%)`;
-    advice.textContent = ok ? '✓ In tune'
-      : off < -450 ? `▲ Very low. Is this string ${6 - i}?`
-      : off > 450 ? `▼ Very high. Is this string ${6 - i}?`
-      : off < 0 ? '▲ Tighten' : '▼ Loosen';
-
-    if (!ok) tunedSince = null;
-    else {
-      tunedSince ??= f.t;
-      if (f.t - tunedSince > HOLD && !ticked.has(i)) { ticked.add(i); drawStrings(); }
-    }
-    if (Math.abs(off) > 15 && ticked.delete(i)) drawStrings();
+    lastRead = f.t;
+    const level = levelOf(r.cents);
+    const before = selected(), had = done.has(r.string);
+    heard = r.string;
+    if (r.done) done.add(r.string);
+    else if (level === 'off') done.delete(r.string);
+    graph.reading(label(r.string), r.cents, level, r.done);
+    const far = Math.abs(r.cents) > 450 ? `. Is this string ${6 - r.string}?` : null;
+    say(level === 'ok' ? `${r.done ? '✓ ' : ''}In tune`
+      : r.cents < 0 ? `Too low${far ?? ', tighten'}` : `Too high${far ?? ', loosen'}`, level);
+    if (before !== selected() || had !== done.has(r.string)) drawStock();
+  }
+  function onState() {
+    const on = engine.listening;
+    tone = null;
+    logic.reset();
+    lastRead = -Infinity;
+    mic.dataset.state = engine.state;
+    mic.setAttribute('aria-label', on ? 'Listening, tap to stop' : 'Start listening');
+    startBox.hidden = engine.state !== 'off';
+    startText.textContent = engine.message;
+    if (on) graph.start();
+    else graph.stop();
+    rest();
+    if (engine.state === 'starting') say('Starting…');
+  }
+  // Coming back to the app: pick up where we left off. If iOS refuses, the start button is showing.
+  function onVisible() {
+    if (document.hidden) { if (engine.state !== 'off') engine.stop(); }
+    else if (wanted && engine.state === 'off') engine.start();
   }
 
-  lock(null);
   engine.addEventListener('frame', onFrame);
-  return () => engine.removeEventListener('frame', onFrame);
+  engine.addEventListener('state', onState);
+  document.addEventListener('visibilitychange', onVisible);
+  if (engine.listening) wanted = true;
+  onState();
+  onVisible();
+  return () => {
+    engine.removeEventListener('frame', onFrame);
+    engine.removeEventListener('state', onState);
+    document.removeEventListener('visibilitychange', onVisible);
+    graph.destroy();
+    if (engine.state !== 'off') engine.stop();
+  };
 }

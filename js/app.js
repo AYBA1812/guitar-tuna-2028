@@ -13,6 +13,7 @@ let unmount = null;
 function show() {
   const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'tuner';
   unmount?.();
+  document.body.dataset.page = id;
   main.replaceChildren();
   unmount = pages[id].mount(main);
   main.scrollTop = 0;

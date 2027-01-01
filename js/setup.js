@@ -149,6 +149,7 @@ export function mount(root) {
 
   // 4. Guitar, 5. Backup, 6. Report
   const frets = choice('Number of frets', [[21, '21'], [22, '22'], [24, '24']], settings.frets, (v) => setSetting('frets', v));
+  const hand = choice('Playing hand', [['left', 'Left-handed'], ['right', 'Right-handed']], settings.hand, (v) => setSetting('hand', v));
   const backupText = note(storageError);
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importFile });
   async function shareOrSave() {
@@ -176,6 +177,7 @@ export function mount(root) {
       if (!confirm(`Replace everything on this phone with the backup from ${new Date(b.exported).toLocaleDateString()}?`)) return;
       await restoreBackup(b);
       frets.set(settings.frets);
+      hand.set(settings.hand);
       drawThreshold();
       drawLatency();
       backupText.textContent = `Backup restored, with ${b.log.length} saved results.`;
@@ -228,7 +230,7 @@ export function mount(root) {
         el('button', { type: 'button', 'aria-label': '5 milliseconds less', onclick: () => nudge(-5) }, '−5'), latValue,
         el('button', { type: 'button', 'aria-label': '5 milliseconds more', onclick: () => nudge(5) }, '+5')),
       autoBtn, pickBtn, latText),
-    section('My guitar', el('p', {}, 'Number of frets'), frets.node),
+    section('My guitar', el('p', {}, 'Number of frets'), frets.node, hand.node),
     section('Backup',
       el('p', {}, 'Your settings and results stay on this phone. Export a copy now and then.'),
       el('div', { class: 'row' },

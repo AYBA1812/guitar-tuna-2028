@@ -2,7 +2,7 @@
 
 An offline web app that teaches electric guitar and listens through the microphone. Plain HTML, CSS and JavaScript: no build step, no dependencies, no server, no tracking. Audio is processed on the device and never recorded or uploaded.
 
-**Phase 1:** tuner, note detection, microphone setup, backup.
+**Phase 1:** tuner with a live pitch graph and headstock, note detection, microphone setup, backup.
 
 ## Publish
 Repository Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
