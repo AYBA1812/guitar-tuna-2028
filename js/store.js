@@ -1,13 +1,19 @@
 // Settings and practice log in IndexedDB, plus backup export and import.
 import { TUNINGS } from './theory.js';
+import { CHORDS } from './chords.js';
 
-const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left' };
+const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left', bpm: 80, beats: 4, division: 1, chord: 'Em', changeFrom: 'Em', changeTo: 'Am' };
+const isChord = (v) => typeof v === 'string' && Object.hasOwn(CHORDS, v);
 const VALID = {
   tuning: (v) => typeof v === 'string' && Object.hasOwn(TUNINGS, v),
   thresholdDb: (v) => Number.isFinite(v) && v >= -80 && v <= -15,
   latencyMs: (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 600),
   frets: (v) => [21, 22, 24].includes(v),
   hand: (v) => v === 'left' || v === 'right',
+  bpm: (v) => Number.isInteger(v) && v >= 30 && v <= 240,
+  beats: (v) => [2, 3, 4, 6].includes(v),
+  division: (v) => [1, 2, 3, 4].includes(v),
+  chord: isChord, changeFrom: isChord, changeTo: isChord,
 };
 
 export const settings = { ...DEFAULTS };

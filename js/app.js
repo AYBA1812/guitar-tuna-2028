@@ -2,9 +2,11 @@ import { engine } from './audio.js';
 import { load } from './store.js';
 import * as tuner from './tuner.js';
 import * as notes from './notes.js';
+import * as chords from './trainer.js';
+import * as metronome from './metronome.js';
 import * as setup from './setup.js';
 
-const pages = { tuner, notes, setup };
+const pages = { tuner, notes, chords, metronome, setup };
 const main = document.querySelector('main');
 const mic = document.querySelector('#mic');
 const micMessage = document.querySelector('#mic-message');

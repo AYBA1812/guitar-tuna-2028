@@ -55,3 +55,28 @@ export function tab(notes, names, slots) {
   });
   return root;
 }
+
+// Standard chord box: nut at the top, string 6 on the left (on the right for left-handed players).
+export function chordBox(chord, id, hand) {
+  const COL = 38, ROW = 44, LEFT = 40, TOP = 62, ROWS = 4;
+  const used = chord.frets.filter((f) => f > 0);
+  const from = Math.max(...used) > ROWS ? Math.min(...used) : 1;
+  const w = LEFT * 2 + COL * 5, h = TOP + ROW * ROWS + 12;
+  const X = (i) => LEFT + (hand === 'left' ? 5 - i : i) * COL; // i: 0 is string 6
+  const y = (fret) => TOP + (fret - from + 0.56) * ROW;
+  const words = chord.frets.map((f, i) => `string ${6 - i} ${f === null ? 'muted' : f ? `fret ${f} finger ${chord.fingers[i]}` : 'open'}`).join(', ');
+  const root = svg('svg', { viewBox: `0 0 ${w} ${h}`, class: 'chord-box', role: 'img', 'aria-label': `${chord.name}: ${words}` });
+  root.append(svg('text', { x: w / 2, y: 28, class: 'chord-name' }, id));
+  for (let r = 0; r <= ROWS; r++) root.append(svg('line', { x1: LEFT, x2: w - LEFT, y1: TOP + r * ROW, y2: TOP + r * ROW, class: r === 0 && from === 1 ? 'nut' : 'fret' }));
+  for (let i = 0; i < 6; i++) root.append(svg('line', { x1: X(i), x2: X(i), y1: TOP, y2: TOP + ROWS * ROW, class: 'string', 'stroke-width': 4 - i * 0.45 }));
+  if (from > 1) root.append(svg('text', { x: hand === 'left' ? w - 14 : 14, y: y(from) + 7, class: 'fret-no' }, String(from)));
+  if (chord.barre) root.append(svg('line', { x1: X(6 - chord.barre.from), x2: X(6 - chord.barre.to), y1: y(chord.barre.fret), y2: y(chord.barre.fret), class: 'barre' }));
+  chord.frets.forEach((f, i) => {
+    if (!f) root.append(svg('text', { x: X(i), y: TOP - 9, class: f === null ? 'mute' : 'open' }, f === null ? '✕' : '○'));
+    else {
+      root.append(svg('circle', { cx: X(i), cy: y(f), r: 16, class: 'dot' }));
+      root.append(svg('text', { x: X(i), y: y(f) + 7, class: 'dot-label' }, String(chord.fingers[i])));
+    }
+  });
+  return root;
+}

@@ -4,6 +4,8 @@ An offline web app that teaches electric guitar and listens through the micropho
 
 **Phase 1:** tuner with a live pitch graph and headstock, note detection, microphone setup, backup.
 
+**Phase 2:** metronome, chord check and one-minute chord changes.
+
 ## Publish
 Repository Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 

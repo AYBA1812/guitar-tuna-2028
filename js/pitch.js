@@ -108,9 +108,13 @@ export class OnsetDetector {
   }
 }
 
-// Turns a stream of pitch readings into stable notes.
+// Turns a stream of pitch readings into stable notes. Strings left ringing make the detector
+// slip by an octave (or an octave and a fifth, or two octaves), so such a leap needs a new
+// pick or a much longer confirmation.
+const SLIPS = [12, 19, 24];
+const SLIP_FRAMES = 24; // about half a second
 export class NoteTracker {
-  constructor({ confirm = 3 } = {}) {
+  constructor({ confirm = 4 } = {}) {
     this.confirm = confirm; // frames that must agree before a note counts
     this.reset();
   }
@@ -119,6 +123,7 @@ export class NoteTracker {
     this.count = 0;
     this.misses = 0;
     this.current = null;
+    this.last = null; // last confirmed note
     this.attacked = false;
   }
   attack() {
@@ -145,8 +150,10 @@ export class NoteTracker {
       this.count = 1;
     }
     let started = false;
-    if (this.count >= this.confirm && (this.current?.midi !== midi || this.attacked)) {
+    const slip = !this.attacked && this.last !== null && SLIPS.includes(Math.abs(midi - this.last));
+    if (this.count >= (slip ? SLIP_FRAMES : this.confirm) && (this.current?.midi !== midi || this.attacked)) {
       started = true;
+      this.last = midi;
       this.attacked = false;
     }
     if (started || this.current?.midi === midi) {

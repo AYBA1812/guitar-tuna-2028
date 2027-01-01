@@ -135,12 +135,26 @@ class Engine extends EventTarget {
     if (!stale() && ctx.state !== 'running') throw new DOMException('', 'NeedsTap');
   }
 
+  // Sound without the microphone, for the metronome. Call from a tap; wait for ctx.ready.
+  openSpeaker() {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // heard even in silent mode
+    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    ctx.ready = within(ctx.resume(), 1500).then(() => { if (ctx.state !== 'running') throw new DOMException('', 'NeedsTap'); });
+    return ctx;
+  }
+  closeSpeaker(ctx) {
+    if (ctx) this.trackClose(ctx);
+  }
+  trackClose(ctx) {
+    const closing = ctx.close().catch(() => {}).then(() => { if (this.closing === closing) this.closing = null; });
+    this.closing = closing;
+  }
+
   release() {
     this.stream?.getTracks().forEach((t) => t.stop());
     if (this.ctx) {
       this.ctx.onstatechange = null;
-      const closing = this.ctx.close().catch(() => {}).then(() => { if (this.closing === closing) this.closing = null; });
-      this.closing = closing;
+      this.trackClose(this.ctx);
     }
     this.stream = this.ctx = null;
   }
