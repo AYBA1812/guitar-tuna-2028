@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Guitar Coach</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14120f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guitar Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <button id="update" type="button" hidden>New version ready · tap to update</button>
+  <button id="mic" type="button">Tap to start listening</button>
+  <p id="mic-message" role="alert" hidden></p>
+</header>
+<main><noscript>Guitar Coach needs JavaScript.</noscript></main>
+<nav aria-label="Main">
+  <a href="#tuner">Tuner</a>
+  <a href="#notes">Notes</a>
+  <a href="#setup">Setup</a>
+</nav>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
