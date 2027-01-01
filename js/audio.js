@@ -1,6 +1,7 @@
 // Microphone engine. All processing happens here on the device; audio is never kept or sent.
 import { detectPitch, OnsetDetector, rms, dbOf } from './pitch.js';
 import { settings } from './store.js';
+import { pluckString } from './pluck.js';
 
 const RING = 8192;
 const WINDOW = 3072;
@@ -215,27 +216,9 @@ class Engine extends EventTarget {
     return src;
   }
 
-  // Plucked-string sound (Karplus-Strong), made in code.
+  // Reference tone for the tuner.
   playTone(freq, seconds = 2.5) {
-    const sr = this.ctx.sampleRate;
-    const period = sr / freq;
-    const whole = Math.floor(period - 0.5);
-    const frac = period - 0.5 - whole;
-    const a = (1 - frac) / (1 + frac); // all-pass filter for the fractional part, keeps it in tune
-    const line = Float32Array.from({ length: whole }, () => Math.random() * 2 - 1);
-    const out = new Float32Array(Math.round(sr * seconds));
-    let prev = 0, apIn = 0, apOut = 0;
-    for (let i = 0; i < out.length; i++) {
-      const k = i % whole;
-      const x = line[k];
-      const low = 0.5 * (x + prev) * 0.998;
-      prev = x;
-      apOut = a * low + apIn - a * apOut;
-      apIn = low;
-      line[k] = apOut;
-      out[i] = x * 0.5 * Math.min(1, (out.length - i) / (0.1 * sr));
-    }
-    const src = this.play(out);
+    const src = this.play(pluckString(freq, seconds, this.ctx.sampleRate));
     this.muteUntil = this.ctx.currentTime + seconds + 0.5;
     return src;
   }

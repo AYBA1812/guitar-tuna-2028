@@ -36,7 +36,7 @@ const SIZE = 16384; // samples per analysis, about a third of a second
 export const CHORD_WINDOW = SIZE;
 const LOW = 38, HIGH = 78; // notes considered
 const TOP = HIGH + 36; // highest semitone that holds their overtones
-const HARMONICS = 8;
+const HARMONICS = 20; // electric guitars are bright: fewer, and high overtones pass for extra notes
 
 function fft(re, im) {
   const n = re.length;
@@ -63,7 +63,7 @@ function fft(re, im) {
 // Every note the analysis considers, as the semitones its overtones land on.
 const ATOMS = [];
 for (let m = LOW; m <= HIGH; m++) {
-  ATOMS.push(Array.from({ length: HARMONICS }, (_, h) => [m + Math.round(12 * Math.log2(h + 1)), 0.75 ** h]).filter(([s]) => s <= TOP));
+  ATOMS.push(Array.from({ length: HARMONICS }, (_, h) => [m + Math.round(12 * Math.log2(h + 1)), 0.86 ** h]).filter(([s]) => s <= TOP));
 }
 
 // Returns strength (0..1) for each of the 12 pitch classes. Overtones are explained away
@@ -108,8 +108,9 @@ export function chroma(samples, sampleRate) {
   return max ? out.map((v) => v / max) : out;
 }
 
-// Set between measured groups: notes that sound score above 0.59, muted ones mostly below 0.34.
-const MISSING = 0.46, EXTRA = 0.55;
+// Set between measured groups: in test strums nothing that sounded scored below 0.38, and
+// 160 of 162 muted notes scored below 0.30.
+const MISSING = 0.32, EXTRA = 0.55;
 const LEAK = 0.35; // notes that are not played still show up to about this much
 
 // How well a chroma fits a chord: presence of its notes, minus what does not belong.

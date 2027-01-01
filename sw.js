@@ -1,10 +1,10 @@
 // Keeps the whole app on the phone. Change CACHE on every release so phones pick it up.
 const PREFIX = 'guitar-coach-';
-const CACHE = PREFIX + '2.2';
+const CACHE = PREFIX + '2.3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/audio.js', 'js/capture-worklet.js', 'js/chords.js', 'js/diagrams.js', 'js/dom.js', 'js/fretboard.js', 'js/headstock.js', 'js/latency.js', 'js/metronome-core.js', 'js/metronome.js',
-  'js/notes.js', 'js/pitch-graph.js', 'js/pitch.js', 'js/setup.js', 'js/store.js', 'js/theory.js', 'js/trainer.js', 'js/tuner-logic.js', 'js/tuner.js', 'js/version.js',
+  'js/notes.js', 'js/pitch-graph.js', 'js/pitch.js', 'js/pluck.js', 'js/setup.js', 'js/store.js', 'js/theory.js', 'js/trainer.js', 'js/tuner-logic.js', 'js/tuner.js', 'js/version.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

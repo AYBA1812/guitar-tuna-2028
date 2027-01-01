@@ -1,9 +1,10 @@
 // Chords: check a strum, and count chord changes for one minute.
 import { engine } from './audio.js';
 import { settings, setSetting, addLog, getLog } from './store.js';
-import { TUNINGS, fullName, noteName } from './theory.js';
+import { TUNINGS, fullName, noteName, midiToFreq } from './theory.js';
 import { OnsetDetector } from './pitch.js';
 import { CHORDS, chordNotes, checkChord, closerChord, StrumListener } from './chords.js';
+import { playedChord } from './pluck.js';
 import { chordBox, chordTab } from './diagrams.js';
 import { el, choice } from './dom.js';
 
@@ -29,10 +30,51 @@ export function mount(root) {
         .map(([id, c]) => el('option', { value: id, selected: id === settings[key] }, short ? id : c.name)))));
     return s;
   };
+  // Hear a chord, with or without the microphone on.
+  let sound = null;
+  function hush() {
+    if (!sound) return;
+    const { src, ctx, own, button, text } = sound;
+    sound = null;
+    if (src) { src.onended = null; try { src.stop(); } catch { /* already finished */ } }
+    button.textContent = text;
+    if (own) engine.closeSpeaker(ctx);
+    else if (engine.ctx === ctx) engine.muteUntil = ctx.currentTime + 0.4; // let the speaker fall silent
+  }
+  async function hear(id, oneByOne, button) {
+    const again = sound?.button === button;
+    hush();
+    if (again || engine.state === 'starting') return;
+    const own = !engine.listening;
+    const me = { own, ctx: own ? engine.openSpeaker() : engine.ctx, button, text: button.textContent };
+    sound = me;
+    button.textContent = '■';
+    try {
+      if (own) await me.ctx.ready;
+      if (sound !== me) return;
+      const freqs = chordNotes(id, strings).map((n) => midiToFreq(n.midi));
+      const samples = oneByOne ? playedChord(freqs, 0.6, 1.6, me.ctx.sampleRate) : playedChord(freqs, 0.03, 2.5, me.ctx.sampleRate);
+      const buffer = me.ctx.createBuffer(1, samples.length, me.ctx.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      me.src = new AudioBufferSourceNode(me.ctx, { buffer });
+      me.src.connect(me.ctx.destination);
+      me.src.onended = hush;
+      if (!own) engine.muteUntil = me.ctx.currentTime + buffer.duration + 0.5; // do not grade our own sound
+      me.src.start();
+    } catch {
+      if (sound === me) { hush(); button.textContent = 'Tap again'; setTimeout(() => { button.textContent = me.text; }, 1500); }
+    }
+  }
+  const hearButton = (id, text, oneByOne = false) => {
+    const b = el('button', { type: 'button', class: 'hear-chord', 'aria-label': `Hear ${CHORDS[id].name}${oneByOne ? ' one string at a time' : ''}`, onclick: () => hear(id, oneByOne, b) }, text);
+    return b;
+  };
   const names = strings.map((m) => noteName(m, flats));
-  const card = (id, pick) => el('div', { class: 'chord-card' }, chordBox(CHORDS[id], id, settings.hand), chordTab(CHORDS[id], names, pick));
+  const card = (id, pick) => el('div', { class: 'chord-card' }, chordBox(CHORDS[id], id, settings.hand), chordTab(CHORDS[id], names, pick),
+    pick ? el('div', { class: 'row' }, hearButton(id, '▶ Hear strum'), hearButton(id, '▶ One by one', true)) : hearButton(id, '▶ Hear it'));
 
   function show() {
+    hush();
     endGame();
     onStrum = null;
     if (mode === 'check') showCheck();
@@ -47,6 +89,7 @@ export function mount(root) {
     const pick = menu('chord', 'Chord', reset);
     const move = (d) => { const id = ids[(ids.indexOf(settings.chord) + d + ids.length) % ids.length]; setSetting('chord', id); pick.value = id; reset(); };
     function reset() {
+      hush();
       art.replaceChildren(card(settings.chord, true));
       verdict.dataset.v = '';
       verdict.textContent = engine.listening ? 'Strum once and let it ring' : 'Turn the microphone on, then strum';
@@ -90,6 +133,7 @@ export function mount(root) {
       if (!gone) best.textContent = mine.length ? `Your best for this pair: ${Math.max(...mine)}. Last time: ${mine.at(-1)}.` : 'No score for this pair yet.';
     }
     function reset() {
+      hush();
       endGame();
       boxes = [card(settings.changeFrom, false), card(settings.changeTo, false)];
       art.replaceChildren(...boxes);
@@ -104,6 +148,8 @@ export function mount(root) {
     }
     const light = (i) => boxes.forEach((x, k) => x.classList.toggle('next', k === i));
     function begin() {
+      hush();
+      art.querySelectorAll('button').forEach((x) => { x.disabled = true; });
       count.textContent = '0';
       a.disabled = b.disabled = true;
       go.textContent = 'Stop';
@@ -130,6 +176,7 @@ export function mount(root) {
       const ran = performance.now() > game.starts;
       endGame();
       a.disabled = b.disabled = false;
+      art.querySelectorAll('button').forEach((x) => { x.disabled = false; });
       plus.disabled = true;
       go.textContent = 'Start';
       light(-1);
@@ -162,18 +209,24 @@ export function mount(root) {
   }
 
   function onChunk({ detail: { t, data } }) {
+    if (t < engine.muteUntil) { listener = null; return; } // our own sound is playing
     listener ??= new StrumListener(engine.ctx.sampleRate, OnsetDetector, (ch) => onStrum?.(ch));
     listener.push(data, t, settings.thresholdDb);
   }
   function onState() {
+    hush();
     listener = null;
     if (engine.state !== 'starting') body.reset();
   }
+  const onHide = () => { if (document.hidden) hush(); };
+  document.addEventListener('visibilitychange', onHide);
   engine.addEventListener('chunk', onChunk);
   engine.addEventListener('state', onState);
   show();
   return () => {
     gone = true;
+    hush();
+    document.removeEventListener('visibilitychange', onHide);
     endGame();
     engine.removeEventListener('chunk', onChunk);
     engine.removeEventListener('state', onState);

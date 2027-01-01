@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHORDS, chordNotes, chroma, checkChord, closerChord, StrumListener, CHORD_WINDOW } from '../js/chords.js';
-import { OnsetDetector } from '../js/pitch.js';
-import { TUNINGS, noteName } from '../js/theory.js';
+import { OnsetDetector, detectPitch } from '../js/pitch.js';
+import { TUNINGS, noteName, midiToFreq } from '../js/theory.js';
 import { strum } from './strum.js';
+import { playedChord, pluckString } from '../js/pluck.js';
 const S = TUNINGS.standard.strings, SR = 48000;
 const hear = (id, o = {}, s = S) => chroma(strum(id, s, o).subarray(1440, 1440 + CHORD_WINDOW), SR);
 
@@ -25,6 +26,15 @@ test('clean strums: right chords pass, muted notes are named', () => {
   }
   console.log(`  right chord accepted ${good}/${n}, muted note named ${found}/${mn}`);
   assert.ok(good / n > 0.93); assert.ok(found / mn > 0.9);
+});
+test('bright guitar sound: overtones are not taken for extra notes', () => {
+  let n = 0, good = 0;
+  for (const id of Object.keys(CHORDS)) for (const seed of [1, 2]) {
+    const a = strum(id, S, { seed }), b = a.map((v, i) => v + 12 * (v - (a[i - 1] ?? 0)));
+    n++; if (checkChord(chroma(b.subarray(1440, 1440 + CHORD_WINDOW), SR), id, S).verdict === 'good') good++;
+  }
+  console.log(`  bright: right chord accepted ${good}/${n}`);
+  assert.ok(good / n > 0.9);
 });
 test('tells the two chords of a pair apart, also ½ step down', () => {
   const pairs = [['Em', 'Am'], ['C', 'G'], ['G', 'D'], ['D', 'A'], ['Am', 'C'], ['E', 'Em'], ['A', 'Am'], ['F', 'C'], ['E5', 'A5'], ['Em', 'G']];
@@ -49,4 +59,16 @@ test('one analysis per strum, at 1.5 changes a second', () => {
   const l = new StrumListener(SR, OnsetDetector, (c) => got.push(closerChord(c, 'Em', 'Am', S)));
   for (let i = 0; i + 1024 <= sig.length; i += 1024) l.push(sig.subarray(i, i + 1024), i / SR, -50);
   assert.deepEqual(got, seq);
+});
+test('the chords the app plays: every string in tune, no stray notes', () => {
+  for (const id of Object.keys(CHORDS)) {
+    const notes = chordNotes(id, S);
+    for (const n of notes) {
+      const p = detectPitch(pluckString(midiToFreq(n.midi), 0.5, SR).subarray(9600, 9600 + 4096), SR);
+      assert.ok(Math.abs(1200 * Math.log2(p.freq / midiToFreq(n.midi))) < 2, `${id} string ${n.string}`);
+    }
+    const a = playedChord(notes.map((n) => midiToFreq(n.midi)), 0.03, 2.5, SR);
+    assert.ok(a.every((v) => Math.abs(v) <= 0.91), id);
+    assert.deepEqual(checkChord(chroma(a.subarray(9600, 9600 + CHORD_WINDOW), SR), id, S).extra, [], id);
+  }
 });
