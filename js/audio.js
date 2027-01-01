@@ -4,6 +4,8 @@ import { settings } from './store.js';
 
 const RING = 8192;
 const WINDOW = 3072;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const within = (promise, ms) => Promise.race([promise, wait(ms)]);
 
 class Engine extends EventTarget {
   // Events: 'state', 'chunk' {t, data}, 'frame' {t, db, peak, pitch, onset}
@@ -14,6 +16,8 @@ class Engine extends EventTarget {
   ring = new Float32Array(RING);
   muteUntil = 0;
   session = 0;
+  startLog = []; // how the last start went, for the problem report
+  closing = null; // settles when the previous audio session has closed
 
   get listening() { return this.state === 'on'; }
 
@@ -31,19 +35,11 @@ class Engine extends EventTarget {
     this.setState('starting');
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new DOMException('', 'NotSupportedError');
-      if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
-      // Microphone first, then the audio context: iOS may change the hardware sample
-      // rate when the microphone opens, and an older context would then be off-pitch.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-      });
-      if (stale()) return stream.getTracks().forEach((t) => t.stop());
-      this.stream = stream;
-      const ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.ctx = ctx;
-      await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+      // iOS needs the previous session fully closed before it can open a new one.
+      await within(this.closing, 1000);
       if (stale()) return;
-      if (ctx.state !== 'running') throw new DOMException('', 'NeedsTap');
+      const { stream, ctx } = await this.openDevice(stale);
+      if (stale()) return;
       await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
       if (stale()) return;
 
@@ -74,16 +70,64 @@ class Engine extends EventTarget {
     }
   }
 
-  stop(message = '') {
-    this.session++;
+  // Opens the microphone and audio output. iOS sometimes refuses with "Failed to start the
+  // audio device" while its audio system settles, so start again from scratch, a little
+  // differently each time, before giving up.
+  async openDevice(stale) {
+    const attempts = [
+      { mode: 'auto' },
+      { mode: 'play-and-record', pause: 400 },
+      { mode: 'auto', outputFirst: true, pause: 900 },
+    ];
+    this.startLog = [];
+    let error;
+    for (const { mode, outputFirst, pause } of attempts) {
+      if (pause) await wait(pause);
+      if (stale()) return {};
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = mode;
+        // Normally the microphone comes first: opening it can change the hardware sample rate.
+        if (outputFirst) await this.openOutput(stale);
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+        });
+        if (stale()) { stream.getTracks().forEach((t) => t.stop()); return {}; }
+        this.stream = stream;
+        if (!outputFirst) await this.openOutput(stale);
+        if (stale()) return {};
+        this.startLog.push(`${mode}: ok`);
+        return { stream, ctx: this.ctx };
+      } catch (err) {
+        if (stale()) return {};
+        error = err;
+        this.startLog.push(`${mode}: ${err.name} ${err.message}`.trim());
+        this.release();
+        await within(this.closing, 1000);
+        if (['NotAllowedError', 'NotFoundError', 'NotSupportedError'].includes(err.name)) break;
+      }
+    }
+    throw error;
+  }
+  async openOutput(stale) {
+    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    this.ctx = ctx;
+    await within(ctx.resume(), 1500);
+    if (!stale() && ctx.state !== 'running') throw new DOMException('', 'NeedsTap');
+  }
+
+  release() {
     this.stream?.getTracks().forEach((t) => t.stop());
     if (this.ctx) {
       this.ctx.onstatechange = null;
-      this.ctx.close().catch(() => {});
+      this.closing = this.ctx.close().catch(() => {});
     }
+    this.stream = this.ctx = null;
+  }
+  stop(message = '') {
+    this.session++;
+    this.release();
     this.wakeLock?.release().catch(() => {});
-    this.stream = this.ctx = this.wakeLock = null;
-    if (navigator.audioSession) navigator.audioSession.type = 'auto';
+    this.wakeLock = null;
     this.setState('off', message);
   }
 
@@ -182,6 +226,7 @@ function explain(err) {
     case 'NotFoundError': return 'No microphone was found.';
     case 'NotReadableError': return 'Another app or a call is using the microphone. Close it and try again.';
     case 'NotSupportedError': return 'This browser cannot use the microphone here. Open the app at its https address, on iOS 16.4 or later.';
+    case 'InvalidStateError': return 'iOS would not start its audio. End any call and pause other apps playing sound, then try again. If it still fails, swipe Guitar Coach closed and reopen it.';
     case 'NeedsTap': return 'iOS needs one more tap to turn the sound on.';
     default: return `The microphone could not start (${err.name}: ${err.message}).`;
   }

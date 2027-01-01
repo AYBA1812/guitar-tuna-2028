@@ -12,6 +12,7 @@ let wanted = false; // the player switched the microphone on and has not switche
 export function mount(root) {
   const logic = new TunerLogic();
   const done = new Set();
+  let mounted = true;
   let locked = null; // string index, or null for Auto
   let heard = null; // string sounding now
   let lastRead = -Infinity;
@@ -121,7 +122,8 @@ export function mount(root) {
   // Coming back to the app: pick up where we left off. If iOS refuses, the start button is showing.
   function onVisible() {
     if (document.hidden) { if (engine.state !== 'off') engine.stop(); }
-    else if (wanted && engine.state === 'off') engine.start();
+    // iOS needs a moment to hand the audio back after a switch between apps.
+    else if (wanted) setTimeout(() => { if (mounted && wanted && !document.hidden) engine.start(); }, 400);
   }
 
   engine.addEventListener('frame', onFrame);
@@ -129,8 +131,9 @@ export function mount(root) {
   document.addEventListener('visibilitychange', onVisible);
   if (engine.listening) wanted = true;
   onState();
-  onVisible();
+  if (wanted && engine.state === 'off') engine.start();
   return () => {
+    mounted = false;
     engine.removeEventListener('frame', onFrame);
     engine.removeEventListener('state', onState);
     document.removeEventListener('visibilitychange', onVisible);
