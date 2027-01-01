@@ -35,7 +35,7 @@ header { padding: 8px var(--gap) 0; display: grid; gap: 8px; }
 #update { border-color: var(--ok); color: var(--ok); }
 main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--gap); -webkit-overflow-scrolling: touch; }
 nav { display: flex; background: var(--panel); }
-nav a { flex: 1; text-align: center; padding: 11px 4px max(11px, env(safe-area-inset-bottom) - 10px); color: var(--soft); text-decoration: none; font-weight: 650; font-size: 1.05rem; border-top: 4px solid transparent; }
+nav a { flex: 1; text-align: center; padding: 11px 1px max(11px, env(safe-area-inset-bottom) - 10px); color: var(--soft); text-decoration: none; font-weight: 650; font-size: min(1.05rem, 4.2vw); border-top: 4px solid transparent; }
 nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 
 .choice, .row { display: flex; gap: 8px; }
@@ -56,8 +56,9 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 
 /* Tuner: one screen, never scrolls */
 [data-page="tuner"] main { overflow: hidden; padding: 0; }
-:is([data-page="tuner"], [data-page="metronome"]) :is(#mic, #mic-message) { display: none; }
-[data-page="tuner"] header { padding: 0; }
+:is([data-page="tuner"], [data-page="metronome"], [data-page="learn"]) :is(#mic, #mic-message) { display: none; }
+:is([data-page="tuner"], [data-page="metronome"], [data-page="learn"]) header { padding: 0; }
+:is([data-page="metronome"], [data-page="learn"]) #update { margin: 8px var(--gap) 0; }
 [data-page="tuner"] #update { margin: 6px var(--gap) 0; min-height: 44px; padding: 4px; }
 .tuner { height: 100%; display: grid; grid-template: auto minmax(0, 46fr) minmax(0, 54fr) / minmax(0, 1fr); }
 .tuner-bar { display: flex; align-items: center; gap: 10px; padding: 6px var(--gap) 4px; }
@@ -243,6 +244,68 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 }
 @media (orientation: portrait) and (max-height: 600px) { .pair .chord-tab { display: none; } }
 
+/* Lessons */
+.learn { display: grid; gap: var(--gap); max-width: 860px; margin: 0 auto; }
+.learn h2 { margin-top: 4px; }
+.learn h3 { font-size: 1.15rem; }
+.lesson-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.lesson-link { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 16px; background: var(--panel); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+.lesson-link:active { background: var(--raised); }
+.lesson-link > span { flex: 1; min-width: 0; }
+.lesson-link b { display: block; font-size: 1.15rem; }
+.lesson-link small { font-size: .95rem; color: var(--soft); }
+.lesson-link em { font-style: normal; font-weight: 750; color: var(--accent); white-space: nowrap; }
+.lesson-link em.done { color: var(--ok); }
+.back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px 0 0; color: var(--accent); text-decoration: none; font-weight: 650; }
+.learn .figure { background: var(--panel); border-radius: var(--radius); padding: 10px; }
+.chord-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 6px; }
+.chord-row .chord-box { height: 165px; }
+.chord-row .chord-tab { height: 120px; }
+.learn ol, .learn ul { padding-left: 1.4em; display: grid; gap: 8px; }
+.learn li::marker { color: var(--accent); font-weight: 750; }
+.tab-still { display: block; width: 100%; height: 150px; background: var(--panel); border-radius: 10px; }
+.exercise { display: grid; gap: 10px; }
+.exercise .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.button { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: var(--radius); background: var(--accent); color: #221600; font-size: 1.2rem; font-weight: 650; text-decoration: none; }
+.fretboard .root { fill: var(--text); }
+.fretboard .move { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.fretboard .move-label { fill: var(--text); font-weight: 800; }
+.palm .hand { fill: var(--accent); opacity: .35; }
+.palm .metal { fill: #8a8175; }
+
+/* Play-along */
+.play { min-height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.play-top { display: flex; align-items: center; gap: 8px; }
+.play-top h2 { flex: 1; min-width: 0; font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-top output { color: var(--soft); font-weight: 650; white-space: nowrap; }
+.strip { display: block; width: 100%; height: 29vh; flex: none; background: var(--panel); border-radius: var(--radius); }
+.shape { height: 18vh; flex: none; display: flex; justify-content: center; }
+.shape svg { height: 100%; width: auto; max-width: 100%; }
+.play .verdict { text-align: center; min-height: 1.2em; }
+.play .hint { text-align: center; }
+.play-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.play-set .labelled { gap: 8px; min-width: 0; }
+.play-set button { min-height: 48px; padding: 4px 8px; }
+.play-set .labelled > span { width: 3.6em; }
+.play-set .labelled output { flex: 1; text-align: center; font-weight: 700; white-space: nowrap; }
+.play-set .labelled > button { min-width: 60px; }
+.play-set select { flex: 1; min-width: 0; font: inherit; font-weight: 650; color: var(--text); background: var(--raised); border: 0; border-radius: var(--radius); height: 48px; padding: 0 10px; }
+.play-go { margin-top: auto; position: sticky; bottom: 0; background: var(--bg); }
+.play.running .play-set { display: none; }
+.play.running .strip { height: 38vh; }
+.play.running .shape { height: 25vh; }
+.play-result { display: grid; gap: 6px; text-align: center; }
+.play-result .score { gap: 14px; flex-wrap: wrap; }
+
+.play.scored .shape { display: none; }
+.play-result .score span { white-space: nowrap; color: var(--soft); font-weight: 650; }
+.play-result .count { font-size: min(17vw, 8vh); }
+.play-result button { min-height: 48px; }
+.play-result ul { list-style: none; padding: 0; display: grid; gap: 4px; }
+@media (orientation: portrait) and (max-height: 720px) { .play { gap: 6px; } .play:not(.running) .strip { height: 27vh; } .play:not(.running) .shape { height: 14vh; } .play .verdict { font-size: 1.3rem; } .play-set button, .play-set select { min-height: 44px; height: 44px; } }
+@media (orientation: portrait) and (max-height: 600px) { .play:not(.running) .shape { display: none; } .play.running .strip { height: 36vh; } .play.running .shape { height: 19vh; } }
+@media (max-width: 350px) { .play-set .labelled > span { display: none; } .play-set .labelled > button { min-width: 52px; } .play-set .labelled > select { padding: 0 4px; } }
+
 .setup { display: grid; gap: var(--gap); max-width: 760px; margin: 0 auto; }
 .card { background: var(--panel); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
 .card ul { padding-left: 1.1em; display: grid; gap: 8px; }
@@ -290,6 +353,20 @@ textarea { width: 100%; font: 15px/1.4 ui-monospace, monospace; color: var(--tex
   .count { font-size: 15vh; }
   .change .result { gap: 2px; } .change .verdict { font-size: 1.3rem; }
   .change .row button { min-height: 44px; padding: 4px; }
+  .play { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto auto 1fr auto; gap: 4px 14px; }
+  .play-top { grid-area: 1 / 1 / 2 / 3; }
+  .play-top .back { min-height: 36px; }
+  .play .strip, .play.running .strip { grid-area: 2 / 1 / 6 / 2; height: 60vh; }
+  .play .shape, .play.running .shape { grid-area: 3 / 2; height: 42vh; }
+  .play:not(.running) .shape { display: none; }
+  .play .verdict { grid-area: 2 / 2; font-size: 1.15rem; }
+  .play-set, .play-result { grid-area: 4 / 2; gap: 5px; align-content: start; }
+  .play-set button, .play-set select, .play-go button { min-height: 40px; height: 40px; padding: 2px 8px; }
+  .play-go { grid-area: 5 / 2; }
+  .play-set .labelled > span { display: none; }
+  .play-result .count { font-size: 12vh; } .play-result { font-size: 1rem; }
+  .play.scored .play-set { display: none; }
+  .learn .figure > :is(svg, div:not(.chord-row)) { display: block; max-width: 440px; margin: 0 auto; }
   .notes { grid-template-columns: 1fr 2fr; align-items: start; }
   .notes .cents { font-size: 1.15rem; }
   .test { grid-column: 1 / 3; }

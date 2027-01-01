@@ -148,11 +148,12 @@ export class StrumListener {
     this.due = null;
     this.onstrum = onstrum;
   }
-  push(data, t, thresholdDb) {
+  // picks: onset times found elsewhere, if the caller already has them
+  push(data, t, thresholdDb, picks = null) {
     this.ring.copyWithin(0, data.length);
     this.ring.set(data, SIZE - data.length);
     const end = t + data.length / this.sr;
-    const hit = this.onsets.process(data, t, thresholdDb)[0];
+    const hit = (picks ?? this.onsets.process(data, t, thresholdDb))[0];
     if (hit !== undefined && this.due === null) this.due = hit + 0.03 + SIZE / this.sr; // just after the pick noise
     if (this.due !== null && end >= this.due) {
       const at = this.due - SIZE / this.sr - 0.03;

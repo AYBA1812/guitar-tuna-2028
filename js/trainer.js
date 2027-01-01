@@ -5,6 +5,7 @@ import { TUNINGS, fullName, noteName, midiToFreq } from './theory.js';
 import { OnsetDetector } from './pitch.js';
 import { CHORDS, chordNotes, checkChord, closerChord, StrumListener } from './chords.js';
 import { playedChord } from './pluck.js';
+import { Speaker } from './speaker.js';
 import { chordBox, chordTab } from './diagrams.js';
 import { el, choice } from './dom.js';
 
@@ -30,41 +31,12 @@ export function mount(root) {
         .map(([id, c]) => el('option', { value: id, selected: id === settings[key] }, short ? id : c.name)))));
     return s;
   };
-  // Hear a chord, with or without the microphone on.
-  let sound = null;
-  function hush() {
-    if (!sound) return;
-    const { src, ctx, own, button, text } = sound;
-    sound = null;
-    if (src) { src.onended = null; try { src.stop(); } catch { /* already finished */ } }
-    button.textContent = text;
-    if (own) engine.closeSpeaker(ctx);
-    else if (engine.ctx === ctx) engine.muteUntil = ctx.currentTime + 0.4; // let the speaker fall silent
-  }
-  async function hear(id, oneByOne, button) {
-    const again = sound?.button === button;
-    hush();
-    if (again || engine.state === 'starting') return;
-    const own = !engine.listening;
-    const me = { own, ctx: own ? engine.openSpeaker() : engine.ctx, button, text: button.textContent };
-    sound = me;
-    button.textContent = '■';
-    try {
-      if (own) await me.ctx.ready;
-      if (sound !== me) return;
-      const freqs = chordNotes(id, strings).map((n) => midiToFreq(n.midi));
-      const samples = oneByOne ? playedChord(freqs, 0.6, 1.6, me.ctx.sampleRate) : playedChord(freqs, 0.03, 2.5, me.ctx.sampleRate);
-      const buffer = me.ctx.createBuffer(1, samples.length, me.ctx.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      me.src = new AudioBufferSourceNode(me.ctx, { buffer });
-      me.src.connect(me.ctx.destination);
-      me.src.onended = hush;
-      if (!own) engine.muteUntil = me.ctx.currentTime + buffer.duration + 0.5; // do not grade our own sound
-      me.src.start();
-    } catch {
-      if (sound === me) { hush(); button.textContent = 'Tap again'; setTimeout(() => { button.textContent = me.text; }, 1500); }
-    }
-  }
+  const speaker = new Speaker();
+  const hush = () => speaker.hush();
+  const hear = (id, oneByOne, button) => speaker.toggle(button, (sr) => {
+    const freqs = chordNotes(id, strings).map((n) => midiToFreq(n.midi));
+    return oneByOne ? playedChord(freqs, 0.6, 1.6, sr) : playedChord(freqs, 0.03, 2.5, sr);
+  });
   const hearButton = (id, text, oneByOne = false) => {
     const b = el('button', { type: 'button', class: 'hear-chord', 'aria-label': `Hear ${CHORDS[id].name}${oneByOne ? ' one string at a time' : ''}`, onclick: () => hear(id, oneByOne, b) }, text);
     return b;

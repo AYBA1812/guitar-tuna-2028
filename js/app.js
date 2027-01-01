@@ -3,21 +3,23 @@ import { load } from './store.js';
 import * as tuner from './tuner.js';
 import * as notes from './notes.js';
 import * as chords from './trainer.js';
+import * as learn from './learn.js';
 import * as metronome from './metronome.js';
 import * as setup from './setup.js';
 
-const pages = { tuner, notes, chords, metronome, setup };
+const pages = { tuner, notes, chords, learn, metronome, setup };
 const main = document.querySelector('main');
 const mic = document.querySelector('#mic');
 const micMessage = document.querySelector('#mic-message');
 let unmount = null;
 
 function show() {
-  const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'tuner';
+  const [first, ...path] = location.hash.slice(1).split('/'); // for example #learn/bends/bend-1
+  const id = Object.hasOwn(pages, first) ? first : 'tuner';
   unmount?.();
   document.body.dataset.page = id;
   main.replaceChildren();
-  unmount = pages[id].mount(main);
+  unmount = pages[id].mount(main, path);
   main.scrollTop = 0;
   document.querySelectorAll('nav a').forEach((a) => {
     if (a.hash === `#${id}`) a.setAttribute('aria-current', 'page');

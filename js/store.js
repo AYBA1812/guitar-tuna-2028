@@ -2,7 +2,7 @@
 import { TUNINGS } from './theory.js';
 import { CHORDS } from './chords.js';
 
-const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left', bpm: 80, beats: 4, division: 1, chord: 'Em', changeFrom: 'Em', changeTo: 'Am' };
+const DEFAULTS = { tuning: 'standard', thresholdDb: -50, latencyMs: null, frets: 24, hand: 'left', bpm: 80, beats: 4, division: 1, chord: 'Em', changeFrom: 'Em', changeTo: 'Am', speed: 80, playMode: 'play' };
 const isChord = (v) => typeof v === 'string' && Object.hasOwn(CHORDS, v);
 const VALID = {
   tuning: (v) => typeof v === 'string' && Object.hasOwn(TUNINGS, v),
@@ -14,6 +14,8 @@ const VALID = {
   beats: (v) => [2, 3, 4, 6].includes(v),
   division: (v) => [1, 2, 3, 4].includes(v),
   chord: isChord, changeFrom: isChord, changeTo: isChord,
+  speed: (v) => Number.isInteger(v) && v >= 40 && v <= 120,
+  playMode: (v) => v === 'play' || v === 'wait',
 };
 
 export const settings = { ...DEFAULTS };

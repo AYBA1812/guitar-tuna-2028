@@ -31,9 +31,22 @@ export function fretboard(from, to, tuningNames, hand) {
     node: root,
     show(positions, label) {
       dots.replaceChildren(...positions.filter((p) => p.fret >= from && p.fret <= to).flatMap((p) => [
-        svg('circle', { cx: mid(p.fret), cy: y(p.string), r: 17, class: 'dot' }),
-        svg('text', { x: mid(p.fret), y: y(p.string) + 6, class: 'dot-label' }, label),
+        svg('circle', { cx: mid(p.fret), cy: y(p.string), r: 15, class: p.root ? 'dot root' : 'dot' }),
+        svg('text', { x: mid(p.fret), y: y(p.string) + 6, class: 'dot-label' }, p.label ?? label),
       ]));
+    },
+    // A curved arrow along one string, for hammer-ons, pull-offs and slides.
+    arrow({ string, from: a, to: b, text }) {
+      const x1 = mid(a), x2 = mid(b), top = y(string) - 20, d = Math.sign(x2 - x1);
+      root.append(svg('path', { class: 'move', d: `M${x1} ${top} Q${(x1 + x2) / 2} ${top - 34} ${x2} ${top} m${-d * 13} -4 l${d * 13} 4 l${-d * 2} -13` }),
+        svg('text', { class: 'move-label', x: (x1 + x2) / 2, y: top - 24 }, text));
+    },
+    // An arrow across the strings, for bends and vibrato.
+    bend({ string, fret, text }) {
+      const cx = mid(fret), up = y(string) - 18, end = y(1) - 6, double = text === 'shake';
+      const from = double ? y(string) + 46 : up;
+      root.append(svg('path', { class: 'move', d: double ? `M${cx - 30} ${up + 6} L${cx - 30} ${from - 20} m-7 -9 l7 9 l7 -9 M${cx - 37} ${up + 15} l7 -9 l7 9` : `M${cx} ${up} L${cx} ${end} m-8 11 l8 -11 l8 11` }),
+        svg('text', { class: 'move-label', x: cx + (double ? -66 : 36), y: y(string) - 20 }, text));
     },
   };
 }
