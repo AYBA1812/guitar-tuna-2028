@@ -3,6 +3,7 @@ import { settings, addLog } from './store.js';
 import { TUNINGS, noteName, octaveOf, fullName, positionsFor } from './theory.js';
 import { NoteTracker } from './pitch.js';
 import { fretboard } from './fretboard.js';
+import { fingerChart, fingerHint, tab } from './diagrams.js';
 import { el } from './dom.js';
 
 export function mount(root) {
@@ -15,11 +16,12 @@ export function mount(root) {
   const note = el('div', { class: 'big-note' }, '–');
   const detail = el('div', { class: 'cents' });
   const readout = el('section', { class: 'readout', 'data-tune': 'idle' }, note, detail);
-  const past = el('div', { class: 'history', 'aria-label': 'Last notes' });
-  const boards = [fretboard(0, 12, names), fretboard(13, 24, names)];
-  const explore = el('div', { class: 'explore' }, past,
-    el('div', { class: 'boards' }, boards.map((b) => b.node)),
-    el('p', { class: 'hint' }, 'One note at a time. The microphone hears the pitch, not your finger, so every place that note exists lights up.'),
+  const past = el('div', { class: 'history' }, tab([], names, 8));
+  const place = el('p', { class: 'place', role: 'status' }, 'Play a note to see where it is');
+  const boards = [fretboard(0, 12, names, settings.hand), fretboard(13, 24, names, settings.hand)];
+  const explore = el('div', { class: 'explore' }, place,
+    el('div', { class: 'boards', 'data-hand': settings.hand }, boards.map((b) => b.node)), past,
+    el('p', { class: 'hint' }, 'One note at a time. The microphone hears the pitch, not your finger, so every place that note exists lights up. The tab shows the easiest one.'),
     el('button', { type: 'button', class: 'wide', onclick: startTest }, 'Test detection on my guitar'));
   const testBox = el('section', { class: 'test', hidden: true });
   root.append(el('div', { class: 'notes' }, readout, explore, testBox));
@@ -30,6 +32,7 @@ export function mount(root) {
     test = { at: 0, steps: [...open.map((_, i) => step(i, 0)), step(0, 12), step(5, 12), step(5, settings.frets)] };
     explore.hidden = true;
     testBox.hidden = false;
+    readout.hidden = true;
     tracker.reset();
     drawTest();
   }
@@ -39,7 +42,9 @@ export function mount(root) {
     testBox.replaceChildren(
       el('p', { class: 'step-no' }, `Note ${test.at + 1} of ${test.steps.length}`),
       el('h2', {}, `String ${s.string}, ${s.fret ? `fret ${s.fret}` : 'open'}`),
-      el('p', { class: 'target' }, `Expecting ${fullName(s.midi, tuning.flats)}`),
+      el('p', { class: 'target' }, fingerHint(s)),
+      el('div', { class: 'diagrams' }, fingerChart(s, names, settings.hand),
+        tab([{ ...s, label: fullName(s.midi, tuning.flats) }], names, 4)),
       el('p', { class: 'feedback', role: 'status' }, engine.listening ? feedback || 'Pick it and let it ring' : 'Turn the microphone on first'),
       el('div', { class: 'row' },
         el('button', { type: 'button', onclick: () => { s.result = 'skipped'; test.at++; drawTest(); } }, 'Skip'),
@@ -62,13 +67,19 @@ export function mount(root) {
   function closeTest() {
     test = null;
     testBox.hidden = true;
+    readout.hidden = false;
     explore.hidden = false;
   }
 
   function onNote(current) {
-    history.unshift(fullName(current.midi, tuning.flats));
-    history.length = Math.min(history.length, 8);
-    past.replaceChildren(...history.map((n) => el('span', {}, n)));
+    const places = positionsFor(current.midi, settings.tuning, settings.frets);
+    if (places.length) {
+      const easiest = places.reduce((a, b) => (b.fret < a.fret ? b : a));
+      history.push({ ...easiest, label: fullName(current.midi, tuning.flats) });
+      if (history.length > 8) history.shift();
+      past.replaceChildren(tab(history, names, 8));
+      place.textContent = `String ${easiest.string}, ${easiest.fret ? `fret ${easiest.fret}` : 'open'}`;
+    }
     const s = test?.steps[test.at];
     if (!s) return;
     if (current.midi === s.midi) {

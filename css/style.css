@@ -126,9 +126,23 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 .notes { display: grid; gap: var(--gap); }
 .notes .big-note { font-size: min(40vw, 22vh); }
 .explore, .test { display: grid; gap: var(--gap); min-width: 0; }
-.history { display: flex; gap: 8px; min-height: 2.2rem; overflow: hidden; }
-.history span { font-size: 1.25rem; font-weight: 650; color: var(--soft); }
-.history span:first-child { color: var(--accent); }
+.place { font-size: 1.5rem; font-weight: 700; text-align: center; line-height: 1.2; }
+.history svg { display: block; width: 100%; }
+.tab { background: var(--panel); border-radius: 10px; }
+.tab line { stroke: #8d816e; stroke-width: 1.5; }
+.tab text { fill: var(--text); font-weight: 700; text-anchor: middle; }
+.tab .tab-name { fill: var(--soft); font-size: 15px; }
+.tab .tab-fret { font-size: 21px; }
+.tab .tab-note { fill: var(--soft); font-size: 16px; }
+.tab .last { fill: var(--accent); }
+.tab .tab-gap { fill: var(--panel); }
+.diagrams { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.diagrams .tab { height: 140px; max-width: 100%; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .diagrams { flex-direction: row; }
+  .diagrams .chart { flex: 372; min-width: 0; }
+  .diagrams .tab { flex: 200; min-width: 0; height: auto; }
+}
 .boards { display: grid; gap: 4px; }
 .fretboard { width: 100%; display: block; }
 .fretboard .string { stroke: #b6a78f; }
@@ -136,12 +150,16 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); }
 .fretboard .nut { stroke: var(--text); stroke-width: 6; }
 .fretboard .inlay { fill: var(--line); }
 .fretboard text { fill: var(--soft); font-size: 20px; font-weight: 600; text-anchor: middle; }
+/* After the basic rules, so the target string and fret stand out */
+.fretboard .string.here { stroke: var(--accent); }
+.fretboard text.here { fill: var(--accent); }
+.fretboard .open-dot { fill: none; stroke: var(--accent); stroke-width: 5; }
 .fretboard .dot { fill: var(--accent); }
 .fretboard .dot-label { fill: #221600; font-size: 18px; font-weight: 800; }
-.test { background: var(--panel); border-radius: var(--radius); padding: 18px; }
+.test { background: var(--panel); border-radius: var(--radius); padding: 14px; }
 .test h2 { font-size: 2rem; }
 .step-no { color: var(--soft); }
-.target { font-size: 1.4rem; }
+.target { font-size: 1.2rem; }
 .feedback { font-weight: 600; color: var(--accent); }
 .feedback:empty { display: none; }
 .results { list-style: none; padding: 0; display: grid; gap: 8px; }
@@ -179,6 +197,12 @@ textarea { width: 100%; font: 15px/1.4 ui-monospace, monospace; color: var(--tex
   .headstock[data-hand="right"] .hear { left: auto; right: 4px; }
   .notes { grid-template-columns: 1fr 2fr; align-items: start; }
   .notes .cents { font-size: 1.15rem; }
+  .test { grid-column: 1 / 3; }
+  .test:has(.diagrams) { grid-template-columns: 1.15fr 1fr; gap: 6px 18px; padding: 10px 14px; }
+  .diagrams { grid-area: 1 / 1 / 7 / 2; flex-direction: row; min-width: 0; }
+  .diagrams .chart { flex: 372; min-width: 0; }
+  .diagrams .tab { flex: 200; min-width: 0; height: auto; }
+  .test h2 { font-size: 1.6rem; }
 }
-@media (min-width: 900px) and (min-height: 561px) { .boards { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) and (min-height: 561px) { .boards { grid-template-columns: 1fr 1fr; } .boards[data-hand="left"] { direction: rtl; } }
 @media (prefers-reduced-motion: reduce) { .switch i::after, .bar { transition: none; } }
