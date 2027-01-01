@@ -1,10 +1,10 @@
 // Chords: check a strum, and count chord changes for one minute.
 import { engine } from './audio.js';
 import { settings, setSetting, addLog, getLog } from './store.js';
-import { TUNINGS, fullName } from './theory.js';
+import { TUNINGS, fullName, noteName } from './theory.js';
 import { OnsetDetector } from './pitch.js';
 import { CHORDS, chordNotes, checkChord, closerChord, StrumListener } from './chords.js';
-import { chordBox } from './diagrams.js';
+import { chordBox, chordTab } from './diagrams.js';
 import { el, choice } from './dom.js';
 
 const SECONDS = 60;
@@ -29,7 +29,8 @@ export function mount(root) {
         .map(([id, c]) => el('option', { value: id, selected: id === settings[key] }, short ? id : c.name)))));
     return s;
   };
-  const box = (id) => chordBox(CHORDS[id], id, settings.hand);
+  const names = strings.map((m) => noteName(m, flats));
+  const card = (id, pick) => el('div', { class: 'chord-card' }, chordBox(CHORDS[id], id, settings.hand), chordTab(CHORDS[id], names, pick));
 
   function show() {
     endGame();
@@ -46,7 +47,7 @@ export function mount(root) {
     const pick = menu('chord', 'Chord', reset);
     const move = (d) => { const id = ids[(ids.indexOf(settings.chord) + d + ids.length) % ids.length]; setSetting('chord', id); pick.value = id; reset(); };
     function reset() {
-      art.replaceChildren(box(settings.chord));
+      art.replaceChildren(card(settings.chord, true));
       verdict.dataset.v = '';
       verdict.textContent = engine.listening ? 'Strum once and let it ring' : 'Turn the microphone on, then strum';
       const played = chordNotes(settings.chord, strings);
@@ -65,7 +66,7 @@ export function mount(root) {
     body.replaceChildren(
       el('div', { class: 'picker' }, el('button', { type: 'button', 'aria-label': 'Previous chord', onclick: () => move(-1) }, '‹'), pick, el('button', { type: 'button', 'aria-label': 'Next chord', onclick: () => move(1) }, '›')),
       art, el('div', { class: 'result' }, verdict, detail),
-      el('p', { class: 'hint small' }, 'Use a clean sound. A guess, not a verdict: if the same note sounds on two strings, the app cannot tell when one is muted. Distortion makes it unreliable.'));
+      el('p', { class: 'hint small' }, 'A guess, not a verdict. Use a clean sound. If two strings share a note, a muted one can go unnoticed.'));
     body.reset = reset;
     reset();
   }
@@ -90,7 +91,7 @@ export function mount(root) {
     }
     function reset() {
       endGame();
-      boxes = [box(settings.changeFrom), box(settings.changeTo)];
+      boxes = [card(settings.changeFrom, false), card(settings.changeTo, false)];
       art.replaceChildren(...boxes);
       count.textContent = '0';
       clock.textContent = `${SECONDS} s`;

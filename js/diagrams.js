@@ -80,3 +80,28 @@ export function chordBox(chord, id, hand) {
   });
   return root;
 }
+
+// The same chord as tab: all strings in one column (strum), then, if pick is true, one string
+// at a time from thick to thin. Tab looks the same for left- and right-handed players.
+export function chordTab(chord, names, pick) {
+  const ROW = 20, LEFT = 34, TOP = 32;
+  const played = chord.frets.map((f, i) => ({ f, i })).filter((n) => n.f !== null);
+  const STRUM = pick ? 66 : 84, STEP = 34;
+  const w = LEFT + STRUM + (pick ? 6 * STEP + 8 : 0), h = TOP + ROW * 5 + 14;
+  const y = (i) => TOP + (5 - i) * ROW; // i: 0 is string 6, the bottom line
+  const root = svg('svg', { viewBox: `0 0 ${w} ${h}`, class: 'tab chord-tab', role: 'img', 'aria-label': `Tab, string 6 to 1: ${chord.frets.map((f) => f ?? 'x').join(' ')}` });
+  for (let i = 0; i < 6; i++) root.append(svg('text', { x: 12, y: y(i) + 6, class: 'tab-name' }, names[i]), svg('line', { x1: LEFT - 6, x2: w - 4, y1: y(i), y2: y(i) }));
+  const bars = [LEFT - 6, w - 4, ...(pick ? [LEFT + STRUM - 8] : [])];
+  for (const x of bars) root.append(svg('line', { x1: x, x2: x, y1: y(5), y2: y(0) }));
+  const put = (x, i, text, extra = '') => root.append(
+    svg('rect', { x: x - 9, y: y(i) - 9, width: 18, height: 18, class: 'tab-gap' }),
+    svg('text', { x, y: y(i) + 7, class: `tab-fret${extra}` }, text));
+  const sx = LEFT + (STRUM - 14) / 2;
+  root.append(svg('text', { x: sx, y: 15, class: 'tab-note' }, 'Strum'));
+  chord.frets.forEach((f, i) => put(sx, i, f === null ? '✕' : String(f), f === null ? ' tab-mute' : ' last'));
+  if (pick) {
+    root.append(svg('text', { x: LEFT + STRUM + 3 * STEP, y: 15, class: 'tab-note' }, 'One by one'));
+    played.forEach((n, k) => put(LEFT + STRUM + (k + 0.5) * STEP, n.i, String(n.f)));
+  }
+  return root;
+}
